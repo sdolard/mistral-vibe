@@ -187,6 +187,12 @@ pub(super) fn push_user(
     // rewind highlight reverses the padding too; a queued one is `width: auto`.
     let padded = selected && !pending;
     let content_width = width.saturating_sub(2) as usize;
+    if let Some(label) = crate::display_content::peer_label(message.user_display_content.as_ref()) {
+        lines.push(Line::from(Span::styled(
+            crate::utils::text::ellipsize(&label, usize::from(width)),
+            theme::text(theme::warning()),
+        )));
+    }
     if let Some(fired) = fired_loop {
         let text = super::message_text(message);
         let styles = (prompt, content);

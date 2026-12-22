@@ -1,4 +1,4 @@
-//! A sent prompt's display content: its collapsed-paste and plugin markers, built and rendered in one place.
+//! Sent-prompt display markers and peer-message labels.
 
 use std::sync::Arc;
 
@@ -8,6 +8,36 @@ use crate::collapsed_pastes::{mark, Collapsed, CollapsedPastes};
 
 /// The queued entry annotation the app server stores as the message's display content.
 pub const ANNOTATION: &str = "vibe.userDisplayContent";
+const SESSION_MESSAGE_MARKER: &str = "vibe.session_message";
+
+/// A visible warning for a message received from another session.
+pub fn peer_label(display: Option<&Value>) -> Option<String> {
+    let marker = display?.get("content")?.as_array()?.iter().find(|marker| {
+        marker.get("type").and_then(Value::as_str) == Some(SESSION_MESSAGE_MARKER)
+    })?;
+    let kind = match marker.get("kind").and_then(Value::as_str) {
+        Some("reply") => "reply",
+        Some("question") => "question",
+        Some("report") => "report",
+        _ => "message",
+    };
+    let short_id = marker
+        .get("sessionId")
+        .and_then(Value::as_str)
+        .filter(|id| !id.is_empty())
+        .map(|id| id.chars().take(8).collect::<String>())
+        .unwrap_or_else(|| "unknown session".to_owned());
+    let title = marker
+        .get("title")
+        .and_then(Value::as_str)
+        .map(crate::utils::text::single_line)
+        .filter(|title| !title.is_empty());
+    let sender = match title {
+        Some(title) => format!("{title} ({short_id})"),
+        None => short_id,
+    };
+    Some(format!("⚠ untrusted peer input · {kind} from {sender}"))
+}
 
 /// The display content of `text`: its remembered pastes, then the plugins its chips named.
 pub fn build(pastes: &CollapsedPastes, text: &str, plugins: &[Arc<str>]) -> Option<Value> {

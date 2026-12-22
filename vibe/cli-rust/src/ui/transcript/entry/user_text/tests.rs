@@ -10,6 +10,14 @@ fn prompt(text: &str) -> MessageEntry {
         .expect("a user message")
 }
 
+fn peer_prompt() -> MessageEntry {
+    let mut message = prompt("peer text");
+    message.user_display_content = Some(json!({
+        "content": [{"type": "vibe.session_message", "sessionId": "12345678"}]
+    }));
+    message
+}
+
 fn text_rows(lines: crate::ui::markdown::LinkedLines) -> Vec<String> {
     lines
         .lines()
@@ -25,6 +33,12 @@ fn rows(text: &str, width: u16) -> Vec<String> {
 #[test]
 fn a_one_line_prompt_keeps_its_row_then_the_separator() {
     assert_eq!(rows("one", 12), ["> one", &"─".repeat(12)]);
+}
+
+#[test]
+fn a_peer_prompt_uses_the_warning_marker_when_pinned() {
+    let lines = text_rows(sticky(&peer_prompt(), None, None, 40));
+    assert_eq!(lines, ["⚠ peer text", &"─".repeat(40)]);
 }
 
 #[test]

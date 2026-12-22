@@ -446,6 +446,8 @@ pub struct ClientCapabilities {
     pub disabled_notifications: Vec<String>,
     #[serde(skip_serializing_if = "skip_default_bool")]
     pub child_session_events: bool,
+    #[serde(skip_serializing_if = "skip_default_bool")]
+    pub session_peers: bool,
 }
 
 #[derive(Debug, Serialize)]

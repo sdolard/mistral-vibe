@@ -17,6 +17,8 @@ use crate::utils::text;
 pub(super) const PROMPT_MARKER: &str = "> ";
 /// The marker before a steer's first row: it continues the running turn.
 pub(super) const STEER_MARKER: &str = "↳ ";
+/// The marker before a prompt received from another session.
+pub(super) const PEER_MARKER: &str = "⚠ ";
 
 /// The prompt text behind its `marker`, cut to `max_rows` with a trailing `…`; with `paste`, the entry id a click
 /// on a paste toggles and the pastes shown in full, bit `i` for the `i`th.
@@ -29,6 +31,12 @@ pub(super) fn push(
     max_rows: usize,
     paste: Option<(&str, u64)>,
 ) -> Collapsed {
+    let marker =
+        if crate::display_content::peer_label(message.user_display_content.as_ref()).is_some() {
+            PEER_MARKER
+        } else {
+            marker
+        };
     let content_width = width.saturating_sub(2) as usize;
     let open = paste.map_or(0, |(_, open)| open);
     let collapsed = crate::display_content::render(

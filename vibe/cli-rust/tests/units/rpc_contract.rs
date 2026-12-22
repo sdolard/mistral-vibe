@@ -3,12 +3,12 @@
 use serde_json::{json, Value};
 use vibe_rs::server::{
     method, notification, AgentSafety, AgentSummary, AgentSwitchParams, AgentType,
-    ApprovalCallback, ApprovalPolicySummary, ApprovalPolicySwitchParams, ContentBlock,
-    FeedbackAction, FeedbackRecordParams, FeedbackShouldShowParams, FeedbackShouldShowResponse,
-    HistoryEntry, Incoming, InitializeParams, MCPSourceKind, MCPSourceStatus, MCPState,
-    PublicSessionState, Request, SessionStartParams, TelemetryRecordParams, TurnEnqueueParams,
-    TurnInputEntry, UserAnswer, UserQuestionRequest, UserQuestionResult, WorkspaceTrustDetails,
-    WorkspaceTrustStatusResponse, HISTORY_LIMIT,
+    ApprovalCallback, ApprovalPolicySummary, ApprovalPolicySwitchParams, ClientCapabilities,
+    ContentBlock, FeedbackAction, FeedbackRecordParams, FeedbackShouldShowParams,
+    FeedbackShouldShowResponse, HistoryEntry, Incoming, InitializeParams, MCPSourceKind,
+    MCPSourceStatus, MCPState, PublicSessionState, Request, SessionStartParams,
+    TelemetryRecordParams, TurnEnqueueParams, TurnInputEntry, UserAnswer, UserQuestionRequest,
+    UserQuestionResult, WorkspaceTrustDetails, WorkspaceTrustStatusResponse, HISTORY_LIMIT,
 };
 
 #[test]
@@ -82,6 +82,19 @@ fn initialize_params_serialize_camel_case() {
     assert_eq!(value["clientInfo"]["entrypoint"], "cli");
     assert_eq!(value["clientInfo"]["terminalEmulator"], "unknown");
     assert_eq!(value["capabilities"]["callbackKinds"], json!([]));
+}
+
+#[test]
+fn session_peers_capability_is_opt_in_and_uses_its_wire_name() {
+    let default = serde_json::to_value(ClientCapabilities::default()).unwrap();
+    assert!(default.get("sessionPeers").is_none());
+
+    let enabled = serde_json::to_value(ClientCapabilities {
+        session_peers: true,
+        ..Default::default()
+    })
+    .unwrap();
+    assert_eq!(enabled["sessionPeers"], json!(true));
 }
 
 #[test]
