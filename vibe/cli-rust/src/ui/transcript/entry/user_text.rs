@@ -7,6 +7,7 @@ use unicode_width::UnicodeWidthStr;
 
 use super::super::super::markdown::{self, LinkKind, LinkedLines, Sc};
 use super::super::super::theme;
+use super::peer::{self as peer_view, PeerRender};
 use crate::collapsed_pastes::{is_open, Collapsed, MAX_OPENABLE};
 use crate::selection::Fold;
 use crate::server::MessageEntry;
@@ -17,6 +18,8 @@ use crate::utils::text;
 pub(super) const PROMPT_MARKER: &str = "> ";
 /// The marker before a steer's first row: it continues the running turn.
 pub(super) const STEER_MARKER: &str = "↳ ";
+/// The marker before a prompt received from another session.
+pub(super) const PEER_MARKER: &str = "⚠ ";
 
 /// The prompt text behind its `marker`, cut to `max_rows` with a trailing `…`; with `paste`, the entry id a click
 /// on a paste toggles and the pastes shown in full, bit `i` for the `i`th.
@@ -24,11 +27,17 @@ pub(super) fn push(
     lines: &mut LinkedLines,
     message: &MessageEntry,
     width: u16,
-    (marker, (prompt, content)): (&'static str, (Style, Style)),
+    (marker, (prompt, content), peer): (&'static str, (Style, Style), PeerRender),
     padded: bool,
     max_rows: usize,
     paste: Option<(&str, u64)>,
 ) -> Collapsed {
+    // A labelled steer keeps `↳`; an unlabelled pinned row must keep `⚠`.
+    let marker = if peer.present && (!peer.label_shown || marker == PROMPT_MARKER) {
+        PEER_MARKER
+    } else {
+        marker
+    };
     let content_width = width.saturating_sub(2) as usize;
     let open = paste.map_or(0, |(_, open)| open);
     let collapsed = crate::display_content::render(
@@ -131,6 +140,9 @@ pub(in crate::ui::transcript) fn sticky(
     width: u16,
 ) -> LinkedLines {
     let mut lines = LinkedLines::default();
+    let peer = peer_view::pinned(message);
+    // A malformed dual marker stays visibly untrusted instead of becoming a loop.
+    let fired_loop = fired_loop.filter(|_| !peer.present);
     let styles = super::user::prompt_styles(fired_loop.is_some(), false, false);
     match fired_loop {
         Some(fired) => push_loop_title(&mut lines, message, fired, width, styles, 1),
@@ -139,7 +151,7 @@ pub(in crate::ui::transcript) fn sticky(
                 &mut lines,
                 message,
                 width,
-                (PROMPT_MARKER, styles),
+                (PROMPT_MARKER, styles, peer),
                 false,
                 1,
                 None,
@@ -148,11 +160,12 @@ pub(in crate::ui::transcript) fn sticky(
     }
     if let Some(steer) = steer {
         let styles = super::user::prompt_styles(false, false, false);
+        let peer = peer_view::pinned(steer);
         push(
             &mut lines,
             steer,
             width,
-            (STEER_MARKER, styles),
+            (STEER_MARKER, styles, peer),
             false,
             1,
             None,

@@ -9,7 +9,8 @@
     ],
     "childSessionEvents": true,
     "clientTools": [],
-    "disabledNotifications": []
+    "disabledNotifications": [],
+    "sessionPeers": true
    },
    "clientInfo": {
     "entrypoint": "cli",

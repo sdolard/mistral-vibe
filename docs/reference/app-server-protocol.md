@@ -813,11 +813,13 @@ tool.
 
 A client that advertises `capabilities.sessionPeers` hosts the other sessions
 of a session's project: its sessions are offered `list_sessions`,
-`read_session`, `send_to_session` and `archive_sessions`, and also
+`read_session`, `send_to_session`, `request_answer` and `archive_sessions`, and also
 `restore_sessions` when it advertises `capabilities.sessionPeerRestore`,
 `rename_session` when it advertises `capabilities.sessionPeerRename`,
 `mark_sessions_seen` when it advertises `capabilities.sessionPeerMarkSeen`, and
 `pin_sessions` when it advertises `capabilities.sessionPeerPin`.
+The interactive Rust CLI advertises `sessionPeers` only on a private app
+server; headless runs, ACP clients and shared-server connections do not.
 The capabilities only offer the tools: the server answers every call itself,
 for a session no client holds too (a turn it resumed after a restart, or a
 session it keeps open for its loops), and sends the client no request.

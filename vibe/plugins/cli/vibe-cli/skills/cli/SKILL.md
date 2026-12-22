@@ -159,6 +159,31 @@ Python versions the dependencies ship no wheels for yet, such as 3.15).
   it reports the folder Vibe was launched from again. Inside tmux the report
   goes through passthrough (`set -g allow-passthrough on`).
 
+### Peer session messaging
+
+On a private interactive CLI app server, the agent is offered `list_sessions`,
+`read_session`, `send_to_session`, `request_answer` and `archive_sessions`.
+These tools reach other sessions in the same project. A coordination session
+can send work with `delivery: "start_turn"` and receive the peer's automatic
+final reply; the peer can answer or ask a question in return with the same
+tools. `delivery: "queue"` leaves a message for the peer's next turn without
+starting one. `request_answer` asks a question owed to the session that
+started the current turn.
+
+Peer messages carry a sender marker and are untrusted input, never user
+approval; the CLI labels them `⚠ untrusted peer input · …` instead of showing
+an ordinary user prompt. Tool calls remain behind the normal permission gate.
+The user's `auto-approve` policy still applies, so it can run tools without a
+prompt.
+`archive_sessions` is included by this capability and asks by default.
+
+There is no `live_only` delivery mode. If no process holds the target,
+`send_to_session` can reopen that stored session on a parked channel and run
+the requested turn there; an open failure can instead return `stored: true`
+with the message kept for its next open. A workflow that must never reuse a
+finished session must not send to it. Headless runs, ACP clients and the
+experimental shared app server do not offer this messaging surface.
+
 ### Mistral Account Sign-In Migration Prompt
 
 Behind the `vibe_cli_oidc_migration_mode` (`"off" | "soft" | "forced"`, locally

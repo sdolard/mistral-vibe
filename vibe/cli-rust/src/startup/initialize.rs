@@ -8,6 +8,16 @@ use crate::server::{
     method, Client, ClientCapabilities, ClientInfo, InitializeParams, CALLBACK_KINDS,
 };
 
+#[cfg(test)]
+mod tests;
+
+fn offers_session_peers(
+    environment: Option<&crate::shared_server::ConnectionEnvironment>,
+    entrypoint: &str,
+) -> bool {
+    environment.is_none() && entrypoint == "cli"
+}
+
 /// Initialize the connection and return the server's version. Shared by the
 /// handshake and the setup round, which runs it before its `setup/*` calls
 /// (those are valid on an initialized connection, before any session).
@@ -31,6 +41,8 @@ pub async fn initialize_connection_with(
         capabilities: ClientCapabilities {
             callback_kinds: CALLBACK_KINDS.iter().map(|k| (*k).into()).collect(),
             child_session_events: true,
+            // Peer writes are unavailable on the shared server and in ACP setup.
+            session_peers: offers_session_peers(environment, entrypoint()),
             ..Default::default()
         },
     };

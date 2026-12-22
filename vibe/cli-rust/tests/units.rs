@@ -616,6 +616,8 @@ mod selection_spans;
 mod server_deadline;
 #[path = "units/server_notices.rs"]
 mod server_notices;
+#[path = "units/session_message.rs"]
+mod session_message;
 #[path = "units/session_nav.rs"]
 mod session_nav;
 #[path = "units/session_nav_copy.rs"]
