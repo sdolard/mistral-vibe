@@ -1,5 +1,13 @@
 [
  {
+  "method": "workspace/prompt/prepare",
+  "params": {
+   "message": "hello",
+   "sessionId": "00000000-0000-4000-8000-000000000001",
+   "titleContent": null
+  }
+ },
+ {
   "method": "session/turn/enqueue",
   "params": {
    "entries": [

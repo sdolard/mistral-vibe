@@ -3,12 +3,18 @@
 use std::sync::Arc;
 
 use serde_json::{json, Value};
+use unicode_segmentation::UnicodeSegmentation;
 
 use crate::collapsed_pastes::{mark, Collapsed, CollapsedPastes};
 
 /// The queued entry annotation the app server stores as the message's display content.
 pub const ANNOTATION: &str = "vibe.userDisplayContent";
 const SESSION_MESSAGE_MARKER: &str = "vibe.session_message";
+
+/// Remove terminal escapes and flatten untrusted marker text to one row.
+fn marker_text(value: &str) -> String {
+    crate::utils::text::single_line(&crate::utils::clean::clean_output(value))
+}
 
 /// A visible warning for a message received from another session.
 pub fn peer_label(display: Option<&Value>) -> Option<String> {
@@ -24,13 +30,14 @@ pub fn peer_label(display: Option<&Value>) -> Option<String> {
     let short_id = marker
         .get("sessionId")
         .and_then(Value::as_str)
+        .map(marker_text)
         .filter(|id| !id.is_empty())
-        .map(|id| id.chars().take(8).collect::<String>())
+        .map(|id| id.graphemes(true).take(8).collect::<String>())
         .unwrap_or_else(|| "unknown session".to_owned());
     let title = marker
         .get("title")
         .and_then(Value::as_str)
-        .map(crate::utils::text::single_line)
+        .map(marker_text)
         .filter(|title| !title.is_empty());
     let sender = match title {
         Some(title) => format!("{title} ({short_id})"),

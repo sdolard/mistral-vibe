@@ -176,7 +176,8 @@ pub(super) fn push_user(
         entry_id,
         hook_lines,
     } = view;
-    let (prompt, content) = prompt_styles(fired_loop.is_some(), pending, selected);
+    let peer = super::peer::view(message, fired_loop);
+    let (prompt, content) = prompt_styles(peer.fired_loop.is_some(), pending, selected);
     if !pending && !follows_user {
         lines.push_gap();
         if !steer {
@@ -187,13 +188,8 @@ pub(super) fn push_user(
     // rewind highlight reverses the padding too; a queued one is `width: auto`.
     let padded = selected && !pending;
     let content_width = width.saturating_sub(2) as usize;
-    if let Some(label) = crate::display_content::peer_label(message.user_display_content.as_ref()) {
-        lines.push(Line::from(Span::styled(
-            crate::utils::text::ellipsize(&label, usize::from(width)),
-            theme::text(theme::warning()),
-        )));
-    }
-    if let Some(fired) = fired_loop {
+    super::peer::push_label(lines, peer.label.as_deref(), width);
+    if let Some(fired) = peer.fired_loop {
         let text = super::message_text(message);
         let styles = (prompt, content);
         let prompt = (text.as_str(), loop_hook_rows(hook_lines, width));
@@ -213,7 +209,7 @@ pub(super) fn push_user(
         lines,
         message,
         width,
-        (marker, styles),
+        (marker, styles, peer.render),
         padded,
         usize::MAX,
         paste,

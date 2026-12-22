@@ -42,6 +42,18 @@ fn a_peer_prompt_uses_the_warning_marker_when_pinned() {
 }
 
 #[test]
+fn a_peer_steer_keeps_the_warning_marker_when_pinned() {
+    let lines = text_rows(sticky(&prompt("one"), None, Some(&peer_prompt()), 40));
+    assert_eq!(lines, ["> one", "⚠ peer text", &"─".repeat(40)]);
+}
+
+#[test]
+fn a_peer_marker_takes_precedence_over_a_loop_when_pinned() {
+    let lines = text_rows(sticky(&peer_prompt(), Some(&fired()), None, 40));
+    assert_eq!(lines, ["⚠ peer text", &"─".repeat(40)]);
+}
+
+#[test]
 fn a_multiline_prompt_is_cut_on_its_first_row_with_an_ellipsis() {
     assert_eq!(rows("one\ntwo\nthree", 12), ["> one…", &"─".repeat(12)]);
 }

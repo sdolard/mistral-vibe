@@ -9,6 +9,7 @@ mod effect_body;
 mod loop_prompt;
 mod message;
 mod notice;
+mod peer;
 mod raw;
 mod reasoning;
 mod rendered;

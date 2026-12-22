@@ -5,6 +5,8 @@ from __future__ import annotations
 from e2e.app_server.events import turn_completed, turn_started, user_msg
 from e2e.app_server.scenario import Timeline
 
+request_methods = ("workspace/prompt/prepare",)
+
 _PEER = user_msg("Review the parser changes.", entry_id="peer-message")
 _PEER["params"]["entry"]["userDisplayContent"] = {
     "version": "1",
