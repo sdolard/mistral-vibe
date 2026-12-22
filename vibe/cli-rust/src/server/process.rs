@@ -146,6 +146,13 @@ pub struct Launch {
 /// app server do not get.
 pub const DEFAULT_APP_SERVER_ARGS: &[&str] = &["--cli-plugins"];
 
+/// Tells a private app-server to join the loopback peer registry and answer
+/// held-session requests, so an interactive CLI's peers reach its sessions
+/// (issue #2). Passed by every interactive session path (main launch,
+/// `vibe --worktree`, keyless preloop, onboarding round); headless, ACP, the
+/// setup wizard rounds and the shared server do not pass it.
+pub const PEER_REGISTRY_ARG: &str = "--peer-registry";
+
 /// Tells the app-server not to load the target runtime before serving, for a
 /// command that opens no Session.
 pub const NO_TARGET_PRELOAD_ARG: &str = "--no-target-preload";

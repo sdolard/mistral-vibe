@@ -833,11 +833,14 @@ The peers are the caller's project's other sessions, as `session/list` places
 them, or the sessions in no project for a caller in none. Each call reaches a
 peer where it is held: the channel of the process that holds it answers as its
 client asking would be answered, so a client showing that session sees the
-change as usual; another multiplexed process holding it is asked over the
-processes' loopback registry (`$VIBE_HOME/active/app-servers`); a peer no
-process holds is read or changed in the store. A peer another process holds
-that cannot be asked fails the call with `details: {reason: "session_busy",
-process_id}`. Only `session/read`, `session/turn/enqueue`, `session/archive`,
+change as usual; another process holding it is asked over the processes'
+loopback registry (`$VIBE_HOME/active/app-servers`), which every multiplexed
+process joins and which a private interactive CLI app server joins too, so two
+independent interactive CLI processes in one project reach each other's open
+sessions; a peer no process holds is read or changed in the store. A private
+app server that did not join the registry (headless runs, ACP clients) stays
+unreachable, and a peer another process holds that cannot be asked fails the
+call with `details: {reason: "session_busy", process_id}`. Only `session/read`, `session/turn/enqueue`, `session/archive`,
 `session/rename`, `session/pin` and `session/markAsSeen` are ever asked of the
 holding process, which runs nothing else from that registry. A holder that
 took the request but did not answer within 150 seconds fails the call as

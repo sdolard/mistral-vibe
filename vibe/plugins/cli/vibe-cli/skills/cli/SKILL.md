@@ -163,7 +163,13 @@ Python versions the dependencies ship no wheels for yet, such as 3.15).
 
 On a private interactive CLI app server, the agent is offered `list_sessions`,
 `read_session`, `send_to_session`, `request_answer` and `archive_sessions`.
-These tools reach other sessions in the same project. A coordination session
+These tools reach other sessions in the same project. Each private interactive
+CLI app server joins the loopback peer registry, so two independent interactive
+CLI processes in one project reach each other's open sessions. If the process
+holding the target cannot be reached, the send fails and the message is not
+applied; if that process took the request but did not confirm it, the error
+reports the outcome as unknown, so read the session before retrying rather
+than resending blindly. A coordination session
 can send work with `delivery: "start_turn"` and receive the peer's automatic
 final reply; the peer can answer or ask a question in return with the same
 tools. `delivery: "queue"` leaves a message for the peer's next turn without

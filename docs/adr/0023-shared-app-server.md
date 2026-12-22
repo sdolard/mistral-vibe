@@ -28,6 +28,8 @@ with `CI` set. The wire contract is in the
   registry (`$VIBE_HOME/active/app-servers/`): a `127.0.0.1` listener guarded
   by a per-process token in an owner-only directory, through which other
   app-server processes get only reads and holder-routed metadata changes.
+  Private interactive CLI app servers may also join this registry by opt-in;
+  see [0025](0025-interactive-cli-peer-registry.md).
 - **Hello v1 is the only cross-build contract.** It is one line each way,
   sent before JSON-RPC, and fields are only ever added. Everything after it
   assumes the same build on both sides.
