@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.8+sdolard.1] - 2026-12-23
+
 ### Fixed
 
 - `send_to_session` and the other peer session tools now reach a session held by another independent interactive CLI process: each private interactive CLI app server joins the loopback peer registry, so two interactive CLIs in one project deliver messages to each other instead of failing with `session_busy` (issue #2)
