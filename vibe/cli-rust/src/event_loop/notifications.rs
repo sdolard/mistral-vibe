@@ -58,10 +58,16 @@ pub fn surface_server_close(app: &mut App, crashed: bool) -> bool {
     app.terminal_notifier
         .set_error_message(app.session.startup_error.as_deref().unwrap());
     let id = format!("rs-server-closed-{}", app.view.transcript.revision());
-    crate::transcript::local::add_notice(
-        &mut app.view.transcript,
-        &id,
-        "App server closed unexpectedly. Press Ctrl+C to exit.",
-    );
+    // During startup the generic notice hid a CLI/app-server build skew
+    // (issue #4): name the client and the override that aligns the two sides.
+    let notice = if during_startup {
+        format!(
+            "App server closed during startup. {} Press Ctrl+C to exit.",
+            crate::startup::failure::skew_hint()
+        )
+    } else {
+        "App server closed unexpectedly. Press Ctrl+C to exit.".to_string()
+    };
+    crate::transcript::local::add_notice(&mut app.view.transcript, &id, &notice);
     true
 }

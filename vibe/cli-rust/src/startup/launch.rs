@@ -5,28 +5,44 @@ use std::path::{Path, PathBuf};
 
 use crate::server::{Launch, DEFAULT_APP_SERVER_ARGS};
 
+#[cfg(test)]
+mod tests;
+
 /// Launch command from the process environment; see [`resolve_launch`] for the
-/// precedence between replay, `VIBE_APP_SERVER_CMD`, `VIBE_APP_SERVER_BIN`, and
-/// the source-checkout default.
+/// precedence between replay, `VIBE_APP_SERVER_CMD`, `VIBE_APP_SERVER_BIN`, the
+/// binary's own source checkout, and the `uv run` default.
 pub fn launch_from_env(invocation_cwd: &Path) -> Launch {
+    let cmd = std::env::var("VIBE_APP_SERVER_CMD").ok();
+    let bin = std::env::var("VIBE_APP_SERVER_BIN").ok();
+    let replay = std::env::var("VIBE_REPLAY_BIN").ok();
+    let replaying = std::env::var_os("VIBE_REPLAY_FIXTURE").is_some();
     let configured_cwd = std::env::var_os("VIBE_APP_SERVER_CWD");
     let cwd = Some(resolve_launch_cwd(
         invocation_cwd,
         configured_cwd.as_deref(),
     ));
-    resolve_launch(
-        std::env::var("VIBE_APP_SERVER_CMD").ok(),
-        std::env::var("VIBE_APP_SERVER_BIN").ok(),
-        std::env::var("VIBE_REPLAY_BIN").ok(),
-        std::env::var_os("VIBE_REPLAY_FIXTURE").is_some(),
-        cwd,
-    )
+    // Outside any source checkout, `uv run` resolves whatever the PATH holds,
+    // which can be a different build than this binary (issue #4). Prefer the
+    // checkout this binary was built from; explicit overrides always win, and
+    // a cwd inside a checkout keeps the `uv run` default (it syncs the venv).
+    let checkout = if cmd.is_none()
+        && bin.is_none()
+        && configured_cwd.is_none()
+        && !replaying
+        && checkout_root(invocation_cwd).is_none()
+    {
+        checkout_launch()
+    } else {
+        None
+    };
+    resolve_launch(cmd, bin, replay, replaying, cwd, checkout)
 }
 
 /// Decide how to launch the app-server from already-read env values. Precedence:
 /// replay (`VIBE_REPLAY_BIN`) -> `VIBE_APP_SERVER_CMD` (a full command line, used
 /// by the Makefile / source checkouts) -> `VIBE_APP_SERVER_BIN` (a single
-/// installed binary path, used by wheel installs) -> the source-checkout default.
+/// installed binary path, used by wheel installs) -> the binary's own source
+/// checkout -> the `uv run` default.
 ///
 /// Split out as a pure function so it can be tested without touching process env.
 pub fn resolve_launch(
@@ -35,6 +51,7 @@ pub fn resolve_launch(
     replay: Option<String>,
     replaying: bool,
     cwd: Option<PathBuf>,
+    checkout: Option<Launch>,
 ) -> Launch {
     if replaying {
         if let Some(replay) = replay {
@@ -81,10 +98,44 @@ pub fn resolve_launch(
             };
         }
     }
+    // A binary built from a source checkout, launched from outside any
+    // checkout: run that checkout's own app-server rather than whatever
+    // `uv run` would resolve from the cwd. The resolved cwd still applies.
+    if let Some(launch) = checkout {
+        return Launch { cwd, ..launch };
+    }
     Launch {
         cwd,
         ..Launch::default()
     }
+}
+
+/// The source-checkout root containing `path`, when it sits inside one.
+fn checkout_root(path: &Path) -> Option<PathBuf> {
+    path.ancestors()
+        .find(|root| root.join("vibe/cli-rust/Cargo.toml").is_file())
+        .map(Path::to_path_buf)
+}
+
+/// The venv app-server of a checkout root, when that venv exists.
+fn checkout_server(root: &Path) -> Option<PathBuf> {
+    let server = root.join(".venv/bin/vibe-app-server");
+    server.is_file().then_some(server)
+}
+
+/// The app-server of the checkout this binary was built from, when that
+/// checkout has a ready venv; `None` for wheel and tool installs.
+fn checkout_launch() -> Option<Launch> {
+    let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
+    let server = checkout_server(&checkout_root(&exe)?)?;
+    Some(Launch {
+        program: server.to_string_lossy().into_owned(),
+        args: DEFAULT_APP_SERVER_ARGS
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect(),
+        cwd: None,
+    })
 }
 
 /// Anchor the app-server cwd before `--workdir` changes the process directory.

@@ -154,9 +154,10 @@ pub async fn handshake(
 ) {
     if let Err(error) = handshake_inner(client.clone(), &event_tx, trust_rx, params).await {
         failure::log(&error, &client);
-        // The full chain: the outer context alone hides whether the server refused or died.
+        // The full chain plus an actionable hint when the server died: the
+        // outer context alone hides whether the server refused or died.
         let _ = event_tx
-            .send(StartupEvent::Failed(format!("{error:#}")))
+            .send(StartupEvent::Failed(failure::message(&error)))
             .await;
     }
 }

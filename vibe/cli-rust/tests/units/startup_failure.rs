@@ -1,7 +1,9 @@
 //! Startup failures reach Sentry only as client bugs, grouped by category.
 
 use vibe_rs::server::{RequestFailure, RpcError};
-use vibe_rs::startup::failure::{startup_fingerprint, ServerFailure};
+use vibe_rs::startup::failure::{
+    message, server_closed, skew_hint, startup_fingerprint, ServerFailure,
+};
 
 fn fingerprint(category: &str) -> Option<[String; 2]> {
     Some(["vibe-rs-startup".to_owned(), category.to_owned()])
@@ -44,4 +46,33 @@ fn a_broken_environment_is_not_reported() {
         let error = anyhow::Error::new(std::io::Error::from(kind)).context("spawn app-server");
         assert_eq!(startup_fingerprint(&error), None, "{kind:?}");
     }
+}
+
+#[test]
+fn a_closed_server_message_carries_the_skew_hint() {
+    let error = anyhow::Error::new(RequestFailure::AppServerClosed).context("initialize failed");
+    assert!(server_closed(&error));
+    let text = message(&error);
+    assert!(text.contains("initialize failed: app-server closed"));
+    assert!(text.contains("VIBE_APP_SERVER_BIN"));
+    assert!(text.contains(env!("CARGO_PKG_VERSION")));
+}
+
+#[test]
+fn an_rpc_error_message_stays_plain() {
+    let refused = RpcError::synthetic("invalid_params", "Unknown model: nope");
+    let error = anyhow::Error::new(RequestFailure::Rpc(refused)).context("session/start failed");
+    assert!(!server_closed(&error));
+    let text = message(&error);
+    assert!(text.contains("session/start failed"));
+    assert!(!text.contains("VIBE_APP_SERVER_BIN"));
+}
+
+#[test]
+fn the_skew_hint_names_the_version_and_the_overrides() {
+    let hint = skew_hint();
+    assert!(hint.contains(env!("CARGO_PKG_VERSION")));
+    assert!(hint.contains("VIBE_APP_SERVER_BIN"));
+    assert!(hint.contains("VIBE_APP_SERVER_CMD"));
+    assert!(hint.contains("source checkout"));
 }

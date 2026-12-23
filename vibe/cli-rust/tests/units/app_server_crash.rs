@@ -107,3 +107,40 @@ fn ctrl_c_after_a_crash_exits_on_the_first_press() {
 
     assert!(send_key(&mut app, ctrl_c));
 }
+
+#[test]
+fn a_startup_crash_notice_names_the_client_and_the_override() {
+    // Dying during startup used to show only the generic notice, which hid a
+    // CLI/app-server build skew (issue #4). `App::default()` starts in
+    // `Status::Starting`.
+    let mut app = App::default();
+    assert!(surface_server_close(&mut app, true));
+    let screen = rows(&render(WIDTH, HEIGHT, |frame| ui::draw(&mut app, frame))).concat();
+    assert!(
+        screen.contains("App server closed during startup"),
+        "notice missing: {screen}"
+    );
+    assert!(
+        screen.contains("VIBE_APP_SERVER_BIN"),
+        "override missing: {screen}"
+    );
+    assert!(
+        screen.contains(env!("CARGO_PKG_VERSION")),
+        "client version missing: {screen}"
+    );
+}
+
+#[test]
+fn a_steady_state_crash_keeps_the_generic_notice() {
+    let mut app = App::default();
+    app.set_status(Status::Generating {
+        since: vibe_rs::clock::now(),
+    });
+    assert!(surface_server_close(&mut app, true));
+    let screen = rows(&render(WIDTH, HEIGHT, |frame| ui::draw(&mut app, frame))).concat();
+    assert!(
+        screen.contains("App server closed unexpectedly"),
+        "notice missing: {screen}"
+    );
+    assert!(!screen.contains("VIBE_APP_SERVER_BIN"));
+}
