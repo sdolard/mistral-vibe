@@ -102,6 +102,7 @@ fn spawn_detached_keeps_the_vibe_home_the_dotenv_load_set() {
             seen.display().to_string(),
         ],
         cwd: None,
+        from_cmd: false,
     };
     let mut child = vibe_rs::shared_server::spawn::spawn_detached(
         &vibe_rs::shared_server::spawn::SpawnParams {
@@ -137,6 +138,7 @@ async fn client_spawn_preserves_caller_malloc_arena_max() {
             "--nocapture".into(),
         ],
         cwd: None,
+        from_cmd: false,
     };
     let (client, child, _notifications, _crash) = vibe_rs::server::Client::spawn(launch)
         .await

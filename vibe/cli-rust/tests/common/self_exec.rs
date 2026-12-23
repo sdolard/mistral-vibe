@@ -26,6 +26,7 @@ pub fn self_launch(test: &str) -> Launch {
         program: current_exe(),
         args: helper_args(test),
         cwd: None,
+        from_cmd: false,
     }
 }
 

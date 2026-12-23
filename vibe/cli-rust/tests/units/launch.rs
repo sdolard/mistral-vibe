@@ -3,7 +3,9 @@
 
 use std::path::PathBuf;
 
-use vibe_rs::server::{Launch, DEFAULT_APP_SERVER_ARGS, NO_TARGET_PRELOAD_ARG, UV_PYTHON_REQUEST};
+use vibe_rs::server::{
+    Launch, DEFAULT_APP_SERVER_ARGS, NO_TARGET_PRELOAD_ARG, PEER_REGISTRY_ARG, UV_PYTHON_REQUEST,
+};
 use vibe_rs::startup::resolve_launch;
 
 fn cwd() -> Option<PathBuf> {
@@ -18,6 +20,7 @@ fn checkout() -> Option<Launch> {
             .map(|s| (*s).to_owned())
             .collect(),
         cwd: None,
+        from_cmd: false,
     })
 }
 
@@ -215,4 +218,49 @@ fn bin_beats_the_checkout() {
         checkout(),
     );
     assert_eq!(launch.program, "/venv/bin/vibe-app-server");
+}
+
+#[test]
+fn only_a_cmd_launch_is_marked_from_cmd() {
+    assert!(resolve_launch(Some("sh x".into()), None, None, false, cwd(), None).from_cmd);
+    assert!(!resolve_launch(None, None, None, false, cwd(), None).from_cmd);
+    assert!(!resolve_launch(None, Some("/b".into()), None, false, cwd(), None).from_cmd);
+}
+
+#[test]
+fn a_cmd_launch_never_gets_the_peer_registry_flag() {
+    // The isolated fake servers are libtest binaries: an appended flag they
+    // do not know kills them before the handshake (issue #4 class).
+    let launch = resolve_launch(
+        Some("sh fake-server".into()),
+        None,
+        None,
+        false,
+        cwd(),
+        None,
+    )
+    .with_peer_registry();
+    assert!(!launch.args.iter().any(|a| a == PEER_REGISTRY_ARG));
+}
+
+#[test]
+fn default_and_bin_launches_get_the_peer_registry_flag() {
+    for launch in [
+        resolve_launch(None, None, None, false, cwd(), None),
+        resolve_launch(
+            None,
+            Some("/venv/bin/vibe-app-server".into()),
+            None,
+            false,
+            cwd(),
+            None,
+        ),
+        resolve_launch(None, None, None, false, cwd(), checkout()),
+    ] {
+        let launch = launch.with_peer_registry();
+        assert_eq!(
+            launch.args.last().map(String::as_str),
+            Some(PEER_REGISTRY_ARG)
+        );
+    }
 }

@@ -45,6 +45,7 @@ async fn private_env_vars_do_not_reach_app_server_child() {
             "--nocapture".into(),
         ],
         cwd: None,
+        from_cmd: false,
     };
     let (client, child, _notifications, _crash) = vibe_rs::server::Client::spawn(launch)
         .await

@@ -137,6 +137,7 @@ async fn spawn_tree() -> (Client, ChildHandle, TempDir, Vec<Process>) {
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect(),
         cwd: Some(directory.path().to_owned()),
+        from_cmd: false,
     };
     let (client, child, _notifications, _crash) =
         Client::spawn(launch).await.expect("spawn backend");

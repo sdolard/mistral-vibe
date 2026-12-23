@@ -21,7 +21,7 @@ use tokio::sync::mpsc;
 
 use crate::app::App;
 use crate::event_loop::EventLoop;
-use crate::server::{Client, ServerHandle, PEER_REGISTRY_ARG};
+use crate::server::{Client, ServerHandle};
 use crate::setup::auth::rpc;
 use crate::setup::wizard::OnboardingState;
 use crate::startup::HandshakeParams;
@@ -94,9 +94,9 @@ pub async fn onboarding_round(run: EventLoop, provider: Option<String>) -> Resul
     }
     // The wizard's child is adopted as the session's server on Continue
     // (adopt_and_retry below), so this is an interactive session path: it
-    // joins the peer registry like the main launch (issue #2).
-    let mut peer_launch = run.launch.clone();
-    peer_launch.args.push(PEER_REGISTRY_ARG.to_string());
+    // joins the peer registry like the main launch (issue #2), unless the
+    // launch is a user-specified command line (issue #4 class).
+    let peer_launch = run.launch.clone().with_peer_registry();
     let (client, child, notifications, crash_rx) = match Client::spawn(peer_launch).await {
         Ok(spawned) => spawned,
         Err(error) => {

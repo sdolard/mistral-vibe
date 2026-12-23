@@ -67,6 +67,7 @@ fn spawn_in(
         program: program.into(),
         args: args.iter().map(|s| (*s).to_owned()).collect(),
         cwd: None,
+        from_cmd: false,
     };
     spawn::spawn_detached(&SpawnParams {
         launch: &launch,

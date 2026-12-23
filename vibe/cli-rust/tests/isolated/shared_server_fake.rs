@@ -30,6 +30,7 @@ pub fn launch(helper: &str) -> Launch {
         program: "/bin/sh".into(),
         args: vec!["-c".into(), script, exe],
         cwd: None,
+        from_cmd: false,
     }
 }
 

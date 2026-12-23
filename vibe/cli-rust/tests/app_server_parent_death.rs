@@ -55,6 +55,7 @@ fn deaf_app_server(signals: &str) -> Launch {
         program: "sh".into(),
         args: vec!["-c".into(), script.into(), signals.into()],
         cwd: None,
+        from_cmd: false,
     }
 }
 

@@ -446,6 +446,7 @@ fn real_server() -> Option<(Launch, String)> {
         program,
         args: Vec::new(),
         cwd: None,
+        from_cmd: false,
     };
     Some((launch, build))
 }

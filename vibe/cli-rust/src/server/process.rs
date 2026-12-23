@@ -138,6 +138,9 @@ pub struct Launch {
     pub program: String,
     pub args: Vec<String>,
     pub cwd: Option<PathBuf>,
+    /// A fully user-specified command line (`VIBE_APP_SERVER_CMD`): it carries
+    /// every param it needs, so no flag is ever appended to it.
+    pub from_cmd: bool,
 }
 
 /// Params always passed to the app-server, whatever program launches it, so a
@@ -150,7 +153,9 @@ pub const DEFAULT_APP_SERVER_ARGS: &[&str] = &["--cli-plugins"];
 /// held-session requests, so an interactive CLI's peers reach its sessions
 /// (issue #2). Passed by every interactive session path (main launch,
 /// `vibe --worktree`, keyless preloop, onboarding round); headless, ACP, the
-/// setup wizard rounds and the shared server do not pass it.
+/// setup wizard rounds and the shared server do not pass it. Never appended to
+/// a `VIBE_APP_SERVER_CMD` launch: the command carries every param it needs,
+/// and an extra flag breaks servers that lack it (issue #4 class).
 pub const PEER_REGISTRY_ARG: &str = "--peer-registry";
 
 /// Tells the app-server not to load the target runtime before serving, for a
@@ -161,6 +166,15 @@ impl Launch {
     /// The same launch, for a command that opens no Session.
     pub fn without_target_preload(mut self) -> Self {
         self.args.push(NO_TARGET_PRELOAD_ARG.to_owned());
+        self
+    }
+
+    /// Join the loopback peer registry (issue #2). No-op on a fully
+    /// user-specified command line, which carries every param it needs.
+    pub fn with_peer_registry(mut self) -> Self {
+        if !self.from_cmd {
+            self.args.push(PEER_REGISTRY_ARG.to_owned());
+        }
         self
     }
 }
@@ -186,6 +200,7 @@ impl Default for Launch {
             .chain(DEFAULT_APP_SERVER_ARGS.iter().map(|s| (*s).to_owned()))
             .collect(),
             cwd: None,
+            from_cmd: false,
         }
     }
 }

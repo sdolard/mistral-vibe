@@ -243,6 +243,7 @@ fn spawn_adds_the_shared_flags_to_the_launch() {
         program: "/venv/bin/vibe-app-server".into(),
         args: vec!["--cli-plugins".into()],
         cwd: None,
+        from_cmd: false,
     };
     assert_eq!(
         spawn::command_args(&launch, "b", std::path::Path::new("/r")),

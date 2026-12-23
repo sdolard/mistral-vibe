@@ -18,9 +18,7 @@ use serde_json::Value;
 
 use crate::cli::{StartModel, StartupResume};
 use crate::server::signal::ShutdownSignal;
-use crate::server::{
-    AgentConfig, ChildHandle, Client, Launch, Notification, WorktreeInput, PEER_REGISTRY_ARG,
-};
+use crate::server::{AgentConfig, ChildHandle, Client, Launch, Notification, WorktreeInput};
 use crate::startup::{handshake, StartupEvent};
 
 /// The settle is normally seconds (a fetch capped at 10s plus the checkout);
@@ -200,8 +198,7 @@ pub async fn early_start(
     shutdown: &mut ShutdownSignal,
 ) -> Result<EarlyWorktreeStart> {
     print_preparing(agent_config.worktree.as_ref());
-    let mut launch = launch;
-    launch.args.push(PEER_REGISTRY_ARG.to_string());
+    let launch = launch.with_peer_registry();
     let (client, child, notifications, crash_rx) = match Client::spawn(launch).await {
         Ok(spawned) => spawned,
         Err(error) => {

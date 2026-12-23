@@ -41,6 +41,7 @@ impl Fixture {
             program: home.path().join("no-such-server").display().to_string(),
             args: Vec::new(),
             cwd: None,
+            from_cmd: false,
         };
         let address = rendezvous.address(home.path());
         Self {

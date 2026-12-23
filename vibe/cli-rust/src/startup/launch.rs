@@ -60,6 +60,7 @@ pub fn resolve_launch(
                     program: replay,
                     args: Vec::new(),
                     cwd,
+                    from_cmd: false,
                 };
             }
         }
@@ -80,6 +81,7 @@ pub fn resolve_launch(
                 program,
                 args: parts.collect(),
                 cwd,
+                from_cmd: true,
             };
         }
     }
@@ -95,6 +97,7 @@ pub fn resolve_launch(
                     .map(|s| (*s).to_owned())
                     .collect(),
                 cwd,
+                from_cmd: false,
             };
         }
     }
@@ -135,6 +138,7 @@ fn checkout_launch() -> Option<Launch> {
             .map(|s| (*s).to_owned())
             .collect(),
         cwd: None,
+        from_cmd: false,
     })
 }
 
