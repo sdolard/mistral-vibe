@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-async def serve_stdio(
+async def serve_stdio(  # noqa: PLR0913 - one hook per serving concern
     *,
     reader: BinaryLineReader | None = None,
     writer: BinaryLineWriter | None = None,
@@ -37,6 +37,7 @@ async def serve_stdio(
     target_sessions_possible: bool = True,
     startup_started_at: float | None = None,
     configure_stack: bool = True,
+    peer_registry: bool = False,
 ) -> None:
     """``end_on_sigterm``: SIGTERM ends the input as its end does; the process
     exits once serving has wound down. ``tune_gc``: freeze the loaded modules
@@ -44,7 +45,10 @@ async def serve_stdio(
     own server only. ``target_sessions_possible`` is false when the client
     opens no Session: the GC tuning then never loads the target runtime.
     ``configure_stack`` is false when the console entry point already applied
-    the launching environment before loading dotenv values.
+    the launching environment before loading dotenv values. ``peer_registry``
+    registers this private server in the loopback peer registry and routes
+    held-session requests to it, so an interactive CLI's peers reach its
+    sessions (issue #2); only the interactive CLI passes it.
     """
     from vibe._thread_stack import configure_thread_stack
     from vibe.app_server.transport import StdioJsonRpcTransport
@@ -80,6 +84,7 @@ async def serve_stdio(
             tune_gc=tune_gc,
             target_sessions_possible=target_sessions_possible,
             startup_started_at=startup_started_at,
+            peer_registry=peer_registry,
         )
 
 
@@ -92,6 +97,7 @@ async def _serve(
     tune_gc: bool,
     target_sessions_possible: bool = True,
     startup_started_at: float | None = None,
+    peer_registry: bool = False,
 ) -> None:
     from vibe._experimental_harness import require_experimental_harness
     from vibe.app_server._process_services import ProcessServices, StartupTiming
@@ -140,6 +146,7 @@ async def _serve(
                 multiplex=multiplex,
                 additional_builtin_plugin_roots=additional_builtin_plugin_roots,
                 agent_socket=agent_socket,
+                peer_registry=peer_registry,
             )
     finally:
         await services.close()
@@ -181,6 +188,7 @@ def parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Also load the built-in plugins of the Vibe CLI, which passes it.",
     )
+    parser.add_argument("--peer-registry", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--no-target-preload",
         action="store_true",
@@ -334,6 +342,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 tune_gc=True,
                 target_sessions_possible=not args.no_target_preload,
                 startup_started_at=started_at,
+                peer_registry=args.peer_registry,
             )
         )
     except ExperimentalHarnessUnavailableError as e:

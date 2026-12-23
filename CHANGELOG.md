@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `send_to_session` and the other peer session tools now reach a session held by another independent interactive CLI process: each private interactive CLI app server joins the loopback peer registry, so two interactive CLIs in one project deliver messages to each other instead of failing with `session_busy` (issue #2)
+
 ## [3.2.7] - 2026-12-18
 
 ### Added

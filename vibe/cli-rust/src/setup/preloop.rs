@@ -14,7 +14,7 @@ use tokio::time::timeout;
 
 use crate::app::App;
 use crate::server::signal::ShutdownSignal;
-use crate::server::Client;
+use crate::server::{Client, PEER_REGISTRY_ARG};
 use crate::setup::auth::rpc;
 use crate::startup::StartupRecorder;
 use crate::terminal::{TerminalGuard, Tui};
@@ -93,7 +93,9 @@ pub async fn round(
     let (seed_tx, seed_rx) = oneshot::channel::<SetupBoot>();
     let (parts_tx, parts_rx) = oneshot::channel::<ChildParts>();
     let boot = async {
-        let (client, child, notifications, crash_rx) = match Client::spawn(launch.clone()).await {
+        let mut peer_launch = launch.clone();
+        peer_launch.args.push(PEER_REGISTRY_ARG.to_string());
+        let (client, child, notifications, crash_rx) = match Client::spawn(peer_launch).await {
             Ok(spawned) => spawned,
             Err(error) => {
                 crate::startup::failure::log_spawn(&error);

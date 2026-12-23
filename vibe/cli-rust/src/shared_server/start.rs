@@ -6,7 +6,7 @@ use anyhow::Result;
 use tokio::sync::{mpsc, watch};
 
 use super::{gates, ConnectReport, SharedEndpoint};
-use crate::server::{Client, Launch, Notification, ServerHandle};
+use crate::server::{Client, Launch, Notification, ServerHandle, PEER_REGISTRY_ARG};
 
 /// A started app server and its connection, as the TUI loop takes them.
 pub struct Started {
@@ -57,7 +57,12 @@ pub async fn start_server(launch: &Launch, cwd: &str, stdin_tty: bool) -> Result
             None
         }
     };
-    let (client, child, notifications, crash_rx) = match Client::spawn(launch.clone()).await {
+    // The private interactive CLI joins the loopback peer registry so a peer
+    // session reaches the sessions this process holds (issue #2). Headless,
+    // ACP and the shared server never come through here.
+    let mut private_launch = launch.clone();
+    private_launch.args.push(PEER_REGISTRY_ARG.to_string());
+    let (client, child, notifications, crash_rx) = match Client::spawn(private_launch).await {
         Ok(spawned) => spawned,
         Err(error) => {
             crate::startup::failure::log_spawn(&error);
