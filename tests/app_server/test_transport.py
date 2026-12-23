@@ -72,6 +72,7 @@ def _stub_stdio_main(monkeypatch: pytest.MonkeyPatch) -> list[object]:
             plugin_mcp=False,
             experimental_harness=False,
             legacy_harness=False,
+            peer_registry=False,
             multiplex=False,
             additional_builtin_plugin_roots=[],
             cli_plugins=False,
@@ -234,6 +235,7 @@ def test_stdio_main_neutralizes_stdout_after_serving(
         "parse_arguments",
         lambda _argv: argparse.Namespace(
             plugin_mcp=plugin_mcp,
+            peer_registry=False,
             multiplex=False,
             additional_builtin_plugin_roots=[],
             cli_plugins=False,
