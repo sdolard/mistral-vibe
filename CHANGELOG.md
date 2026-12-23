@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.8+sdolard.2] - 2026-12-23
+
+### Fixed
+
+- Launching a checkout-built `vibe-rs` from outside any source checkout now runs that checkout's own app-server (`.venv/bin/vibe-app-server`) instead of whatever `uv run` resolves from the PATH — previously the unpatched uv tool server rejected the fork's `--peer-registry` flag and the CLI died before the handshake with the opaque "App server closed unexpectedly" notice (issue #4). Explicit `VIBE_APP_SERVER_CMD`/`VIBE_APP_SERVER_BIN`/`VIBE_APP_SERVER_CWD` overrides still win, and a cwd inside a checkout keeps the `uv run` default.
+- An app-server that dies during the handshake now produces an actionable error naming the client version and the overrides that align the two builds (`VIBE_APP_SERVER_BIN`/`VIBE_APP_SERVER_CMD`, or launching from the same checkout) instead of the generic notice (issue #4).
+- `--peer-registry` is never appended to a `VIBE_APP_SERVER_CMD` launch: a user-specified command carries every param it needs, and the extra flag killed servers that do not know it — including the isolated fake-server tests, which now pass.
+
 ## [3.2.8+sdolard.1] - 2026-12-23
 
 ### Fixed
