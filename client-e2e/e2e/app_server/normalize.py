@@ -21,9 +21,11 @@ _PULSE_HOLLOW, _PULSE_FILLED = "\u25a1", "\u25a0"
 _ELAPSED = re.compile(r"(?<=… \()(?:\d+h)?(?:\d+m)?\d+s(?=[ )])")
 # Mask the update dialog's `<client version> → <latest>` digits so goldens
 # survive a version bump; the `semver → semver` lookahead keeps fixture
-# versions, IPs, and the pinned latest intact. The mask keeps the width, so a
-# digit-count change or a row wrap still needs one regen.
-_UPDATE_CURRENT = re.compile(r"\d+\.\d+\.\d+(?= → \d+\.\d+\.\d+)")
+# versions, IPs, and the pinned latest intact. A PEP 440 local suffix
+# (`3.2.8+sdolard.1`) is dropped with its cells so custom-stamped builds keep
+# the plain-semver columns. The mask keeps the width, so a digit-count change
+# or a row wrap still needs one regen.
+_UPDATE_CURRENT = re.compile(r"(\d+\.\d+\.\d+)(\+[0-9A-Za-z._-]+)?(?= → \d+\.\d+\.\d+)")
 _VIBE_DIR = str(VIBE_DIR)
 _VIBE_DIR_PLACEHOLDER = "<vibe-dir>"
 # macOS canonicalizes `/tmp` under `/private`; scenario-pinned `/tmp` paths must match Linux.
@@ -191,9 +193,11 @@ def _normalized_cells(
     normalized: list[list[Cell]] = []
     for cell_row in normalized_rows:
         grid_row = "".join(cell.character for cell in cell_row)
-        version_columns = _version_columns(grid_row)
+        version_columns, suffix_columns = _version_columns(grid_row)
         row: list[Cell] = []
         for x, cell in enumerate(cell_row):
+            if x in suffix_columns:
+                continue
             if not keep_braille and _BRAILLE.match(cell.character):
                 row.append(Cell(" ", "default", "default", frozenset()))
             elif cell.character == _PULSE_HOLLOW:
@@ -222,10 +226,16 @@ def _normalized_cells(
     return normalized
 
 
-def _version_columns(row: str) -> set[int]:
-    return {
-        column
-        for match in _UPDATE_CURRENT.finditer(row)
-        for column in range(match.start(), match.end())
-        if row[column].isdigit()
-    }
+def _version_columns(row: str) -> tuple[set[int], set[int]]:
+    """Digit columns to mask and local-suffix columns to drop."""
+    digits: set[int] = set()
+    suffix: set[int] = set()
+    for match in _UPDATE_CURRENT.finditer(row):
+        digits.update(
+            column
+            for column in range(match.start(1), match.end(1))
+            if row[column].isdigit()
+        )
+        if match.group(2):
+            suffix.update(range(match.start(2), match.end(2)))
+    return digits, suffix
