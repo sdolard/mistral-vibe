@@ -300,6 +300,10 @@ impl EventLoop {
                     crate::subagents::start_refresh(&mut self.app, &self.client);
                     state.redraw_pending = true;
                 }
+                _ = clock::sleep_until(crate::status_line::deadline(&self.app)) => {
+                    crate::status_line::fire_due(&mut self.app, &self.client);
+                    state.redraw_pending = true;
+                }
                 Some(event) = sources.events.recv() => {
                     crate::ui_event::apply(&mut self.app, &self.client, event);
                     state.redraw_pending = true;

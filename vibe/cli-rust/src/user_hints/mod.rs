@@ -167,6 +167,7 @@ pub fn context(app: &App) -> TipContext {
         voice_enabled: app.voice.mode_enabled,
         collapse_turn_details: app.view.collapse_turn_details,
         vim_keybindings: app.vim.enabled,
+        status_line: app.session.startup_config.status_line_enabled,
         recent_commands: catalog::recently_ran(
             app.chat_input.history.entries().iter().map(String::as_str),
         ),

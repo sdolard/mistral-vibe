@@ -34,6 +34,7 @@ pub mod method {
     pub const SESSION_SUBAGENTS_READ: &str = "session/subagents/read";
     pub const RUNTIME_READ: &str = "runtime/read";
     pub const CONFIG_READ: &str = "config/read";
+    pub const STATUS_LINE_RENDER: &str = "statusLine/render";
     /// The JSON schema of the user config, each builtin tool's settings included.
     pub const CONFIG_SCHEMA: &str = "config/schema";
     pub const WORKSPACE_PROMPT_PREPARE: &str = "workspace/prompt/prepare";

@@ -80,6 +80,9 @@ pub struct StartupConfig {
     pub schema_version: u32,
     pub server_version: String,
     pub theme: String,
+    /// Whether the server has a status command; older caches stay opted out.
+    #[serde(default)]
+    pub status_line_enabled: bool,
     pub disable_welcome_banner_animation: bool,
     /// Whether a copied selection skips its animation; older caches keep it.
     #[serde(default)]
@@ -140,6 +143,7 @@ impl Default for StartupConfig {
             schema_version: SCHEMA_VERSION,
             server_version: env!("CARGO_PKG_VERSION").into(),
             theme: "auto".into(),
+            status_line_enabled: false,
             disable_welcome_banner_animation: false,
             disable_selection_animation: false,
             autocopy_to_clipboard: true,
@@ -271,6 +275,7 @@ impl StartupConfig {
             server_version: server_version.to_owned(),
             cached_at: now_unix(),
             theme: config.theme?,
+            status_line_enabled: config.status_line_enabled,
             disable_welcome_banner_animation: config.disable_welcome_banner_animation,
             disable_selection_animation: config.disable_selection_animation,
             autocopy_to_clipboard: config.autocopy_to_clipboard,

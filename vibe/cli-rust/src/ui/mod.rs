@@ -81,6 +81,7 @@ pub(crate) mod search_field;
 pub mod selection;
 pub mod sessions_page;
 pub mod skills_browser;
+pub mod status_line;
 pub mod storage_panel;
 mod storage_review;
 pub mod storage_rows;
@@ -261,14 +262,20 @@ fn draw_base(app: &mut App, f: &mut Frame, area: ratatui::layout::Rect) {
     let window_height = rail_window::slot_height(app, area, box_height, room);
     let hide_input = app.subagents.viewed_subagent_id.is_some() || window_height > 0;
     let input_height = if hide_input { 0 } else { box_height };
+    let goal_height = goal_row::height(app);
+    let reverse_height = reverse_search::height(app, area.width);
+    let reserved =
+        loading_height + popup_height + goal_height + input_height + window_height + reverse_height;
+    let status_height = status_line::fit_height(app, area, reserved);
     let chunks = Layout::vertical([
-        Constraint::Min(1),                                          // #chat — height: 1fr
-        Constraint::Length(loading_height),                          // #loading-area — height: auto
-        Constraint::Length(popup_height), // #completion-popup — height: auto, max 12
-        Constraint::Length(goal_row::height(app)), // the goal's resume choice
-        Constraint::Length(input_height), // #input-box (grows with rendered rows)
-        Constraint::Length(window_height), // the rail item's window, in the box's place
-        Constraint::Length(reverse_search::height(app, area.width)), // #bottom-bar — height: auto
+        Constraint::Min(1),                 // #chat — height: 1fr
+        Constraint::Length(loading_height), // #loading-area — height: auto
+        Constraint::Length(popup_height),   // #completion-popup — height: auto, max 12
+        Constraint::Length(goal_height),    // the goal's resume choice
+        Constraint::Length(input_height),   // #input-box (grows with rendered rows)
+        Constraint::Length(window_height),  // the rail item's window, in the box's place
+        Constraint::Length(status_height),  // the optional external status lines
+        Constraint::Length(reverse_height), // #bottom-bar — height: auto
     ])
     .split(area);
 
@@ -331,7 +338,8 @@ fn draw_base(app: &mut App, f: &mut Frame, area: ratatui::layout::Rect) {
         app.view.cursor_position = chat_input::draw(app, f, chunks[4]);
     }
     rail_window::draw(app, f, chunks[5]);
-    bottom_bar::draw(app, f, chunks[6]);
+    status_line::draw(app, f, chunks[6]);
+    bottom_bar::draw(app, f, chunks[7]);
     selection::overlay(app, f);
     code_preview::draw(app, f, chunks[0]);
     draw_loading_area(app, f, chunks[1]);

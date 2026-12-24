@@ -1013,6 +1013,7 @@ pub struct App {
     pub chat_input: ChatInput,
     pub vim: crate::vim::Vim,
     pub session: Session,
+    pub status_line: crate::status_line::State,
     pub agents: Agents,
     pub view: View,
     pub selection: SelectionState,
@@ -1142,7 +1143,9 @@ impl App {
     }
 
     pub fn set_session_id(&mut self, session_id: String) {
-        if self.session.session_id.as_deref() != Some(session_id.as_str()) {
+        let changed = self.session.session_id.as_deref() != Some(session_id.as_str());
+        if changed {
+            crate::status_line::reset(self);
             self.terminal_notifier.drop_run_report();
             self.branch_app = Default::default();
             crate::program_status::reset_shell(self);
@@ -1180,6 +1183,9 @@ impl App {
             let _ = session_tx.send(session_id.clone());
         }
         self.session.session_id = Some(session_id);
+        if changed {
+            crate::status_line::follow_session(self);
+        }
         // Background emitters can queue before the handshake lands.
         for event in self.session.held_telemetry.drain(..) {
             crate::telemetry::enqueue(self.telemetry_tx.as_ref(), event.name, event.properties);

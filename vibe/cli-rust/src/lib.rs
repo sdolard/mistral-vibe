@@ -129,6 +129,7 @@ pub mod skill;
 pub mod skills_browser;
 pub mod startup;
 pub mod startup_input;
+pub mod status_line;
 pub mod storage_panel;
 pub mod subagents;
 pub mod tab_bar;

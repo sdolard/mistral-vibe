@@ -31,6 +31,7 @@ Before architecture-affecting changes, read [0002 Ownership Boundaries](docs/adr
 | Starting, finding or connecting to the shared app server, its socket or named pipe, the hello handshake, its access checks, which connection may write to a session, keeping a CLI session running in the background or taking it back, or which commands keep a private app server | [0023 Shared App Server](docs/adr/0023-shared-app-server.md) |
 | The local OS sandbox: `[sandbox]` settings, filesystem or network rules, the Workspace base profile, escaping the sandbox, the sandbox network proxy, or wrapping a command or file tool in Seatbelt, bubblewrap or the Windows sandbox user | [0024 Local OS Sandbox](docs/adr/0024-local-os-sandbox.md) |
 | Joining the loopback peer registry, which app-server processes answer held-session requests, or holder-routed cross-process writes | [0025 Interactive CLI Peer Registry Membership](docs/adr/0025-interactive-cli-peer-registry.md) |
+| External `statusLine` commands, their payload/execution bounds, or their footer rendering | [0026 External Status Line Commands](docs/adr/0026-external-status-line-commands.md) |
 
 Superseded records: [0003](docs/adr/0003-event-driven-agent-loop.md) → 0009; [0011](docs/adr/0011-unified-harness-backend.md) → 0002. Their paths remain for existing links.
 

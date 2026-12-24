@@ -64,6 +64,9 @@ pub struct ConfigView {
     pub default_approval_policy: Option<String>,
     pub theme: Option<String>,
     pub log_level: Option<String>,
+    /// Absent on an older server: no status command is called (ADR 0014).
+    #[serde(default)]
+    pub status_line_enabled: bool,
     #[serde(default)]
     pub disable_welcome_banner_animation: bool,
     /// Older app servers do not send it: the selection keeps animating (ADR 0014).
