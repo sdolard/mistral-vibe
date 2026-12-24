@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.8+sdolard.3] - 2026-12-24
+
+### Added
+
+- Opt-in `statusLine` external commands render a bounded, sanitized status footer in the Rust CLI (issue #5). The versioned JSON payload exposes repository, model, context and usage data; renders refresh on session and working-directory changes, with a 3-second server timeout and redaction from config reads and journal exports.
+- Added the `statusLine/render` app-server RPC, `scripts/statusline_demo.py`, 11 client golden scenarios, and configuration/protocol documentation plus ADR 0026.
+
 ## [3.2.8+sdolard.2] - 2026-12-23
 
 ### Fixed
