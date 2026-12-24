@@ -227,6 +227,76 @@ orchestrator copies. Child-only values, such as child session logging, are
 written to the copied override layer rather than persisted into the parent's
 TOML.
 
+## Status line command
+
+`statusLine` is an opt-in top-level setting containing a shell command. It is
+spelled in camelCase by contract, unlike most TOML settings. An absent or
+blank value disables the feature: the client sends no render request and the
+footer keeps its existing one-line layout. A project-layer command applies
+only when that project is trusted; user and admin layers follow the normal
+configuration precedence.
+
+```toml
+statusLine = "python3 /absolute/path/to/statusline_demo.py"
+```
+
+The app server runs the command in the session workspace and writes one JSON
+object to its stdin. The command must write plain UTF-8 lines to stdout. The
+app server owns execution and sanitization; the Rust client only renders the
+typed response above the existing bottom bar. The command itself is not put in
+the client `ConfigView`: clients receive only the additive
+`statusLineEnabled` boolean, defaulting to `false` on older servers.
+`config/effective/read` and journal exports replace the command with
+`<redacted>`, and the settings-field APIs omit the setting; edit it in trusted
+TOML rather than a settings UI.
+
+The payload version is `1`. New optional fields may be added without changing
+that version; consumers must ignore fields they do not know and tolerate
+missing optional fields.
+
+```json
+{
+  "version": 1,
+  "repo": {"name": "mistral-vibe", "branch": "main"},
+  "model": {"id": "mistral-large-4", "thinking": "high"},
+  "context": {"tokens": 1234, "window": 1000000},
+  "usage": {"tokensIn": 100, "tokensOut": 50, "costUsd": 0.0002}
+}
+```
+
+- `repo.name` and `repo.branch` are the trusted Git identity, when available.
+- `model.id` is the configured model name; `model.thinking` is optional.
+- `context.tokens` is the current root-session reading. `context.window` is
+  the active model's maximum context length, not the compaction threshold,
+  and is omitted when unknown.
+- `usage.tokensIn` and `usage.tokensOut` are root-session totals.
+  `usage.costUsd` is omitted when no price is configured.
+- The payload deliberately contains no workspace path, dirty-bit probe,
+  context percentage, credentials, command text, stdout or stderr.
+
+Execution is bounded to 3 seconds. stdout is capped at 8 KiB, 3 lines and 256
+characters per line, with `…` marking truncation. ANSI control strings (OSC,
+DCS, SOS, PM and APC) and C0/C1 controls other than tab and line boundaries
+are stripped; CR, CRLF and every other recognized terminal line boundary,
+including NEL, LS and PS, are normalized to separate lines. The environment is
+limited to `PATH`, `HOME`, `USERPROFILE`, `LANG`, `LC_ALL`,
+`TERM` and `NO_COLOR=1`. stderr is captured within bounds and is never logged
+or sent as telemetry. Render telemetry's event-specific properties contain
+only timing, line count, truncation, payload version and a failure reason.
+
+[`scripts/statusline_demo.py`](../../scripts/statusline_demo.py) is a generic
+example. It reads the payload and prints exactly two bounded lines:
+repository/branch, then model/context/cost. Its output for the payload above
+is:
+
+```text
+mistral-vibe · main
+mistral-large-4[high] · 1234/1000000 · $0.0002
+```
+
+See [Status line render](app-server-protocol.md#status-line-render) for the
+RPC, refresh and stale-response rules.
+
 ## Settings Vibe does not use
 
 `VibeConfigSchema.check_layer_keys` checks the keys of the user TOML, each user

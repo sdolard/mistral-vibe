@@ -3,7 +3,7 @@
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::Frame;
 
-use super::{bottom_bar, goal_row, selection, theme};
+use super::{bottom_bar, goal_row, selection, status_line, theme};
 use crate::app::App;
 use crate::mouse::{self, MouseTarget};
 use crate::selection::RegionId;
@@ -67,7 +67,7 @@ pub(crate) fn draw(
     draw_box: impl FnOnce(&mut App, &mut Frame, Rect),
 ) {
     f.buffer_mut().set_style(area, theme::screen_style());
-    let [transcript, loading, goal, box_area, bar] = chunks(app, area, box_height);
+    let [transcript, loading, goal, box_area, status, bar] = chunks(app, area, box_height);
     // The input box has no focus while an app replaces it.
     crate::selection::blur_composer(app);
     // A box selection is screen-anchored: another app, or a box that moved or
@@ -93,6 +93,7 @@ pub(crate) fn draw(
     }
     selection::overlay_region(app, f, RegionId::BottomApp);
     goal_row::draw(app, f, goal);
+    status_line::draw(app, f, status);
     bottom_bar::draw(app, f, bar);
 }
 
@@ -111,19 +112,25 @@ pub(crate) fn content(area: Rect) -> Rect {
 pub(crate) fn room(app: &App, area: Rect) -> u16 {
     let used = super::loading_height(app, area.width)
         + goal_row::height(app)
-        + super::reverse_search::height(app, area.width);
+        + super::reverse_search::height(app, area.width)
+        + status_line::desired_height(app, area);
     area.height
         .saturating_sub(used + super::MIN_TRANSCRIPT_ROWS)
 }
 
-/// `[transcript, loading, goal_row, box, bottom_bar]`, top to bottom.
-fn chunks(app: &App, area: Rect, box_height: u16) -> [Rect; 5] {
+/// `[transcript, loading, goal_row, box, status_line, bottom_bar]`, top to bottom.
+fn chunks(app: &App, area: Rect, box_height: u16) -> [Rect; 6] {
+    let loading = super::loading_height(app, area.width);
+    let goal = goal_row::height(app);
+    let reverse = super::reverse_search::height(app, area.width);
+    let status = status_line::fit_height(app, area, loading + goal + box_height + reverse);
     Layout::vertical([
         Constraint::Min(1),
-        Constraint::Length(super::loading_height(app, area.width)),
-        Constraint::Length(goal_row::height(app)),
+        Constraint::Length(loading),
+        Constraint::Length(goal),
         Constraint::Length(box_height),
-        Constraint::Length(super::reverse_search::height(app, area.width)),
+        Constraint::Length(status),
+        Constraint::Length(reverse),
     ])
     .areas(area)
 }

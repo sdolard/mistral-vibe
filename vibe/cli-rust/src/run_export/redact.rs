@@ -8,8 +8,8 @@ use serde_json::Value;
 /// The placeholder the app server's redaction writes over credentials.
 const REDACTED: &str = "<redacted>";
 /// Config entries whose values are credentials as often as not: header and
-/// environment mappings, and the command line of a local MCP server.
-const SECRET_KEYS: [&str; 4] = ["headers", "extra_headers", "env", "args"];
+/// environment mappings, and arbitrary command lines such as statusLine.
+const SECRET_KEYS: [&str; 5] = ["headers", "extra_headers", "env", "args", "statusLine"];
 /// Only an MCP server's command is redacted: tool configs may have their own.
 const MCP_SERVERS_KEY: &str = "mcp_servers";
 const MCP_COMMAND_KEY: &str = "command";

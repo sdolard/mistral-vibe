@@ -456,6 +456,7 @@ fn apply_final_startup_config(app: &mut App, config: startup_cache::StartupConfi
 
 fn show_startup_config(app: &mut App, config: startup_cache::StartupConfig) {
     app.session.startup_config = config;
+    crate::status_line::follow_config(app);
     if !app.session.startup_config.show_dangerous_directory_warning {
         app.view.transcript.remove(DANGEROUS_DIRECTORY_WARNING_ID);
     }
@@ -949,6 +950,7 @@ pub fn apply_notification(app: &mut App, client: &Arc<Client>, event: &Notificat
             }
             app.session.stats = stats;
             app.session.stats_generation = app.session.stats_generation.wrapping_add(1);
+            crate::status_line::on_stats(app, event.params["sessionId"].as_str());
             // The `/context` app, when open, re-reads so its estimates follow the new reading.
             crate::context_app::refresh(app, client);
         }

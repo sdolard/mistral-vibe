@@ -669,6 +669,28 @@ footer/select_path_part fa59cdadbfb3
 
 footer/selected_path_click_inert f017ea2887ed
 
+footer/statusline_bottom_app 1d5b122bfbba
+
+footer/statusline_bounded 80c246eab54f
+
+footer/statusline_cd dd4a5098bf31
+
+footer/statusline_cd_opt_in 787f9fc19be8
+
+footer/statusline_cd_opt_out db6b12d7763a
+
+footer/statusline_demo 7e84a5e8dec9
+
+footer/statusline_disabled 1a8a9996edd2
+
+footer/statusline_narrow 4ce61f445ca7
+
+footer/statusline_short 5a1ab4150189
+
+footer/statusline_switch bb6d29b8f5a1
+
+footer/statusline_timeout 1be1f3fd9088
+
 footer/usage_after_model_switch 9ce5ad97e9f3
 
 footer/usage_alarm 11b656e056ed

@@ -11,6 +11,7 @@ pub struct TipContext {
     pub voice_enabled: bool,
     pub collapse_turn_details: bool,
     pub vim_keybindings: bool,
+    pub status_line: bool,
     /// Bit `i` set: the user recently ran the command catalog tip `i` teaches (see [`recently_ran`]).
     pub recent_commands: u64,
 }
@@ -24,6 +25,7 @@ enum Gate {
     VoiceOff,
     CollapseTurnDetailsOff,
     VimOff,
+    StatusLine,
 }
 
 impl Gate {
@@ -36,6 +38,7 @@ impl Gate {
             Self::VoiceOff => !ctx.voice_enabled,
             Self::CollapseTurnDetailsOff => !ctx.collapse_turn_details,
             Self::VimOff => !ctx.vim_keybindings,
+            Self::StatusLine => ctx.status_line,
         }
     }
 }
@@ -111,6 +114,7 @@ const CATALOG: &[Entry] = &[
     tip("voice", Gate::VoiceOff, "Run `/voice` to enable voice dictation, then press `Ctrl+T` to record.").unless_ran(&["/voice"]),
     tip("collapse-turns", Gate::CollapseTurnDetailsOff, "Enable `collapse_turn_details` in `/config` to fold finished turns into a compact summary."),
     tip("vim", Gate::VimOff, "Enable `vim_keybindings` in `/config` to edit prompts with Vim Normal and Insert modes."),
+    tip("status-line", Gate::StatusLine, "Keep `statusLine` fast: it receives JSON on stdin and prints at most three lines."),
     tip("login", Gate::Always, "Run `/login` anytime to sign in or switch your Mistral account without leaving Vibe.").unless_ran(&["/login"]),
     tip("disable-hints", Gate::Always, "Disable these tips anytime by setting `enable_user_hints = false` in `/config`."),
 ];

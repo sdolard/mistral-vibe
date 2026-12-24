@@ -67,6 +67,7 @@ ui_events! {
     Dirs(crate::dir_completion::Event),
     DirListing(crate::dir_complete::Listed),
     Resync(crate::resync::Event),
+    StatusLine(crate::status_line::Event),
     TranscriptSearch(crate::transcript_search::Event),
 }
 
@@ -125,6 +126,7 @@ pub fn apply(app: &mut App, client: &Arc<Client>, event: UiEvent) {
         UiEvent::Dirs(event) => crate::dir_completion::apply_event(app, event),
         UiEvent::DirListing(listed) => crate::dir_complete::apply_event(app, listed),
         UiEvent::Resync(event) => crate::resync::apply_event(app, client, event),
+        UiEvent::StatusLine(event) => crate::status_line::apply_event(app, event),
         UiEvent::TranscriptSearch(event) => crate::transcript_search::apply_event(app, event),
     }
 }

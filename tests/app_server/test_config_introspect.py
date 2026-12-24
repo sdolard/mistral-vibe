@@ -790,3 +790,23 @@ def test_the_client_key_passphrase_is_redacted_and_hidden_from_settings() -> Non
     assert dumped["client_key_passphrase"] == "<redacted>"
     assert "client_key_passphrase" not in {wire.name for wire in wires}
     assert "hunter2" not in str(wires)
+
+
+def test_the_statusline_command_is_redacted_and_hidden_from_settings() -> None:
+    command = "printf 'do-not-expose-this-command'"
+    config = VibeConfigSchema.model_validate({"statusLine": command})
+
+    dumped: dict[str, Any] = effective_config_response(
+        config, bypass_tool_permissions=False
+    ).config
+    wires = build_field_wires(config, {})
+
+    assert command not in str(dumped)
+    assert dumped["statusLine"] == "<redacted>"
+    assert "statusLine" not in {wire.name for wire in wires}
+    assert command not in str(wires)
+
+    default = effective_config_response(
+        VibeConfigSchema.model_validate({}), bypass_tool_permissions=False
+    ).config
+    assert default["statusLine"] is None

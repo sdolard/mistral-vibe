@@ -53,6 +53,23 @@ fn projects_the_defaults_the_agents_and_the_cycleable_policies() {
 }
 
 #[test]
+fn status_line_projects_only_the_opt_in_bit() {
+    let mut value = runtime("safe");
+    let view = &mut value["runtime"]["config"];
+    view["statusLineEnabled"] = true.into();
+    view["statusLine"] = "secret-command".into();
+    let config = StartupConfig::from_runtime("1.0.0", &value).unwrap();
+    assert!(config.status_line_enabled);
+    assert!(!serde_json::to_string(&config)
+        .unwrap()
+        .contains("secret-command"));
+
+    let older = runtime("safe");
+    let config = StartupConfig::from_runtime("1.0.0", &older).unwrap();
+    assert!(!config.status_line_enabled);
+}
+
+#[test]
 fn an_older_runtime_without_defaults_uses_the_builtin_defaults() {
     let mut runtime = runtime("safe");
     let config = runtime["runtime"]["config"].as_object_mut().unwrap();

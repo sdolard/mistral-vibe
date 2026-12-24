@@ -116,6 +116,8 @@ class ConfigView(ProtocolModel):
     default_approval_policy: str = "accept-edits"
     theme: str
     log_level: str | None
+    # Only the opt-in bit reaches clients; the arbitrary command stays server-side.
+    status_line_enabled: bool = False
     disable_welcome_banner_animation: bool
     # Preserve the copy animation when reading an older app-server response (ADR 0014).
     disable_selection_animation: bool = False

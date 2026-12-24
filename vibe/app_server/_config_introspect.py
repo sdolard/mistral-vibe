@@ -52,8 +52,8 @@ MAX_CONTEXT_LENGTH = "max_context_length"
 TELEMETRY_FIELD = "enable_telemetry"
 _REDACTED = "<redacted>"
 # Config entries whose values are credentials as often as not: header and
-# environment mappings, the command line of a local MCP server, and the
-# passphrase of the TLS client key.
+# environment mappings, the command line of a local MCP server, the
+# passphrase of the TLS client key, and the arbitrary statusLine command.
 CLIENT_KEY_PASSPHRASE = "client_key_passphrase"
 _SECRET_KEYS = frozenset({
     "headers",
@@ -61,6 +61,7 @@ _SECRET_KEYS = frozenset({
     "env",
     "args",
     CLIENT_KEY_PASSPHRASE,
+    "statusLine",
 })
 # Only an MCP server's command is redacted: tool configs may have their own.
 _MCP_SERVERS_KEY = "mcp_servers"
@@ -75,6 +76,8 @@ HIDDEN_SETTINGS: frozenset[str] = VibeConfigSchema.RUNTIME_INJECTED_FIELDS | {
     "tools",
     "applied_migrations",
     CLIENT_KEY_PASSPHRASE,
+    # An arbitrary shell command stays in trusted TOML, out of settings UIs.
+    "statusLine",
 }
 
 POPULAR_SETTINGS: frozenset[str] = frozenset({

@@ -85,13 +85,14 @@ pub fn multi_line(text: &str) -> String {
         .collect()
 }
 
+/// Every terminal line boundary recognized when flattening untrusted text.
+pub const LINE_BREAKS: [char; 10] = [
+    '\n', '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{85}', '\u{2028}', '\u{2029}',
+];
+
 /// The first line of pasted text, splitting on any line boundary.
 pub fn first_line(text: &str) -> &str {
-    const BREAKS: [char; 10] = [
-        '\n', '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{85}', '\u{2028}',
-        '\u{2029}',
-    ];
-    text.find(BREAKS).map_or(text, |end| &text[..end])
+    text.find(LINE_BREAKS).map_or(text, |end| &text[..end])
 }
 
 /// Characters of a server error or warning the transcript keeps: a few dozen rows at most.

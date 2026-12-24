@@ -2214,6 +2214,51 @@ turn left running, interrupt them on a stop, then read what each did.
   instead, empty when the root's history no longer holds it or was not read
   in time.
 
+## Status line render
+
+`statusLine/render` is the typed RPC behind the optional `statusLine` setting.
+The CLI calls it only when the runtime config projection carries
+`statusLineEnabled: true`; older servers omit that boolean and clients read it
+as `false`. The command and its raw output stay on the app server; only the
+bounded, sanitized lines are returned to the client.
+
+```json
+// request
+{"sessionId": "00000000-0000-4000-8000-000000000001", "requestId": "1"}
+// result
+{
+  "requestId": "1",
+  "lines": ["mistral-vibe · main", "mistral-large-4[high] · 1234/1000000 · $0.0002"],
+  "truncated": false,
+  "busy": false
+}
+```
+
+`requestId` is an opaque client nonce echoed by the server. Clients discard a
+response when its session or nonce is stale, and keep the previous lines on a
+`busy` result. An unknown session answers `not_found`. A command failure or
+timeout returns an empty line list and emits the bounded failure telemetry;
+transport failures likewise leave no new lines to render.
+
+The CLI schedules renders on session adoption, `session/statsUpdated`, runtime
+config changes and every real working-directory relocation, including `/cd`,
+with a 1 second UI-clock debounce and one in-flight request plus one coalesced
+latest request. Its transport timeout is 4 seconds, around the server's
+3-second command limit. Switching sessions or relocating the current session
+aborts the client task, clears the lines immediately and invalidates late
+answers; repeated notifications for the same session and folder do not restart
+a render. Disabling the setting does the same. After a committed relocation,
+the app server emits `runtime/updated` with the destination's
+`statusLineEnabled` bit, so moving between projects can opt in or out without
+changing session ID.
+
+The renderer paints at most 3 lines above `bottom_bar`, ellipsizes them to the
+terminal width and hides them below 15 terminal rows or when the transcript
+would fall below its minimum. The lines have no interactive hit targets; the
+existing footer links, gauges, selection and transcript space keep their
+behavior. The payload and execution bounds are specified in
+[Status line command](configuration.md#status-line-command).
+
 ## Shared app server
 
 This section describes the shared app server of

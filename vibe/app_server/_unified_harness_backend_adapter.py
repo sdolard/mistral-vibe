@@ -763,6 +763,12 @@ from vibe.app_server._skills import (
 )
 from vibe.app_server._skills_service import SkillsController
 from vibe.app_server._state import with_requested_history
+from vibe.app_server._statusline import (
+    STATUSLINE_METHODS,
+    RepoIdentityCache,
+    StatusLine,
+    StatusLineSession,
+)
 from vibe.app_server._stored_subscriptions import (
     clear_stored_archive_on_merge,
     list_stored_subscriptions,
@@ -7844,6 +7850,7 @@ class UnifiedHarnessBackendHostAdapter:  # noqa: PLR0904 - implements app-server
                     history=PageRequest(limit=_RELOCATION_HISTORY_LIMIT),
                 )
             )
+        await backend.announce_relocated_runtime()
         return response
 
     async def _persist_detached_relocation_metadata(
@@ -14860,6 +14867,12 @@ class UnifiedHarnessBackendAdapter(  # noqa: PLR0904 - implements app-server ses
         # zero in its own snapshot) is reconciled.
         self._context_tokens_before = 0
         self._telemetry_closed = False
+        self._statusline_repo = RepoIdentityCache(
+            trust_store=self._context.harness_files.trust_store
+        )
+        self._statusline = StatusLine(
+            session_context=self._statusline_session, emit=self._emit_statusline
+        )
         # Set when the client's stream ended without a ``session/stop``.
         self._client_disconnected = False
         self._announce_on_use = False
@@ -15159,6 +15172,10 @@ class UnifiedHarnessBackendAdapter(  # noqa: PLR0904 - implements app-server ses
 
     def runtime_updated_params(self) -> RuntimeUpdatedParams:
         return RuntimeUpdatedParams(session_id=self.session_id, runtime=self._runtime)
+
+    async def announce_relocated_runtime(self) -> None:
+        """Publish the runtime projected from a committed relocation."""
+        await self._announce_runtime()
 
     def publish_goal_patch(self, patch: tuple[JsonPatchOperation, ...]) -> None:
         if self._translating_update:
@@ -16082,10 +16099,43 @@ class UnifiedHarnessBackendAdapter(  # noqa: PLR0904 - implements app-server ses
             return
         await self._services.notify(method, params)
 
+    async def _statusline_session(self, session_id: str) -> StatusLineSession | None:
+        """Resolve the authoritative state one statusLine render reads."""
+        if session_id != self.session_id:
+            return None
+        config = self._context.config_orchestrator.config
+        active_model = self._runtime.config.active_model
+        workspace = self._session.workspace.cwd
+        command = config.statusLine
+        repo_name, repo_branch = (
+            await self._statusline_repo.get(workspace)
+            if command is not None and command.strip()
+            else (None, None)
+        )
+        return StatusLineSession(
+            workspace=workspace,
+            command=command,
+            model_id=active_model.name,
+            thinking=active_model.thinking,
+            stats=self._runtime.stats,
+            repo_name=repo_name,
+            repo_branch=repo_branch,
+            context_window=active_model.max_context_length,
+        )
+
+    def _emit_statusline(self, name: str, properties: Mapping[str, Any]) -> None:
+        if self._telemetry_closed:
+            return
+        self._telemetry.send_telemetry_event(name, dict(properties))
+
     async def dispatch_extension(  # noqa: PLR0911, PLR0912, PLR0915 - one branch per protocol method
         self, method: str, raw_params: dict[str, Any]
     ) -> DispatchResult:
         match method:
+            case _ if method in STATUSLINE_METHODS:
+                return DispatchResult(
+                    await self._statusline.dispatch(method, raw_params)
+                )
             case "runtime/read":
                 validate_params(RuntimeReadParams, raw_params)
                 response = RuntimeReadResponse(

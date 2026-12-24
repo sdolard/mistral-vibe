@@ -67,6 +67,21 @@ def test_config_view_reports_the_configured_default_agent_and_policy() -> None:
     assert (wire["defaultAgent"], wire["defaultApprovalPolicy"]) == ("reviewer", "ask")
 
 
+def test_config_view_exposes_only_the_statusline_opt_in_bit() -> None:
+    command = "printf 'do-not-send-this-command'"
+    enabled = project_config_view(build_test_vibe_config(statusLine=command))
+    blank = project_config_view(build_test_vibe_config(statusLine="  "))
+    default = project_config_view(build_test_vibe_config())
+
+    assert enabled.status_line_enabled is True
+    assert blank.status_line_enabled is False
+    assert default.status_line_enabled is False
+    wire = enabled.model_dump(mode="json", by_alias=True)
+    assert wire["statusLineEnabled"] is True
+    assert "statusLine" not in wire
+    assert command not in str(wire)
+
+
 @pytest.mark.parametrize(
     ("api_base", "telemetry", "enabled"),
     [

@@ -32757,6 +32757,70 @@ async def test_unified_relocation_does_not_fail_after_the_commit(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("origin_command", "destination_command", "expected"),
+    [("printf origin", None, False), (None, "printf destination", True)],
+    ids=["opt-out", "opt-in"],
+)
+async def test_unified_relocation_announces_the_destination_statusline_opt_in(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    process_services: ProcessServices,
+    origin_command: str | None,
+    destination_command: str | None,
+    expected: bool,
+) -> None:
+    """*Prepare*: Trusted origin and destination projects with different opt-ins.
+    *Do*: Relocate the attached Session through its Host.
+    *Assert*: A runtime update projects the destination's statusLine bit.
+    """
+    pytest.importorskip("mistralai_vibe_local_harness.vibe")
+    from vibe.app_server.protocol import RuntimeUpdatedParams
+    from vibe.core.trusted_folders import trusted_folders_manager
+
+    origin = (tmp_path / "origin").resolve()
+    destination = (tmp_path / "destination").resolve()
+    for folder, command in (
+        (origin, origin_command),
+        (destination, destination_command),
+    ):
+        folder.mkdir()
+        trusted_folders_manager.add_trusted(folder)
+        if command is not None:
+            config = folder / ".vibe" / "config.toml"
+            config.parent.mkdir()
+            config.write_text(f"statusLine = {json.dumps(command)}\n", encoding="utf-8")
+            trusted_folders_manager.add_trusted(config.parent)
+    monkeypatch.setenv("MISTRAL_API_KEY", "test-key")
+    services, process, host, backend = await _start_unified_session(
+        origin, monkeypatch, process_services=process_services
+    )
+    try:
+        assert backend.runtime_updated_params().runtime.config.status_line_enabled is (
+            origin_command is not None
+        )
+        services.notifications.clear()
+
+        relocated = await cast(Any, host).relocate(
+            SessionRelocateParams(session_id=backend.session_id, cwd=str(destination)),
+            backend,
+        )
+
+        updates = [
+            params
+            for method, params in services.notifications
+            if method == "runtime/updated"
+        ]
+        assert relocated.state.session.cwd == str(destination)
+        assert updates
+        assert isinstance(updates[-1], RuntimeUpdatedParams)
+        assert updates[-1].runtime.config.status_line_enabled is expected
+    finally:
+        await host.shutdown()
+        await process.close()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("same_directory", [False, True])
 async def test_unified_relocation_maps_busy_session_to_conflict(
     tmp_path: Path, same_directory: bool

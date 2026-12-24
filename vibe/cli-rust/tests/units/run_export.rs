@@ -183,6 +183,7 @@ fn redact_config_hides_secret_keys() {
         "extra_headers": {"X-Key": "secret"},
         "env": {"TOKEN": "secret"},
         "args": ["--api-key", "secret"],
+        "statusLine": "printf secret",
     });
     let redacted = redact_config(config);
     // The shape is kept; the credential values are replaced whole.
@@ -191,6 +192,7 @@ fn redact_config_hides_secret_keys() {
     assert_eq!(redacted["extra_headers"], json!({"X-Key": "<redacted>"}));
     assert_eq!(redacted["env"], json!({"TOKEN": "<redacted>"}));
     assert_eq!(redacted["args"], json!(["<redacted>", "<redacted>"]));
+    assert_eq!(redacted["statusLine"], "<redacted>");
 }
 
 #[test]
@@ -271,6 +273,7 @@ fn copy_journal_redacts_metadata_config() {
                 "mcp_servers": [{"command": "npx -y server --token secret"}],
                 "headers": {"Authorization": "Bearer secret"},
                 "model": "mistral-large",
+                "statusLine": "printf secret",
             },
         }))
         .unwrap(),
@@ -292,6 +295,7 @@ fn copy_journal_redacts_metadata_config() {
     // The rest of the metadata is kept; only the config is redacted.
     assert_eq!(meta["session_id"], "s1");
     assert_eq!(meta["config"]["model"], "mistral-large");
+    assert_eq!(meta["config"]["statusLine"], "<redacted>");
     assert_eq!(
         meta["config"]["mcp_servers"][0]["command"],
         "npx <redacted>"

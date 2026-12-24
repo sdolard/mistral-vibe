@@ -132,6 +132,7 @@ def project_config_view(
         default_approval_policy=config.default_approval_policy,
         theme=config.theme,
         log_level=config.log_level,
+        status_line_enabled=bool(config.statusLine and config.statusLine.strip()),
         disable_welcome_banner_animation=config.disable_welcome_banner_animation,
         disable_selection_animation=config.disable_selection_animation,
         cursor_blink=config.cursor_blink,

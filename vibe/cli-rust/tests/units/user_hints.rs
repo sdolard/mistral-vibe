@@ -18,6 +18,7 @@ fn full_context() -> TipContext {
         voice_enabled: false,
         collapse_turn_details: false,
         vim_keybindings: false,
+        status_line: true,
         recent_commands: 0,
     }
 }
@@ -51,6 +52,7 @@ fn catalog_gates_respect_runtime_context() {
         voice_enabled: true,
         collapse_turn_details: true,
         vim_keybindings: true,
+        status_line: false,
         recent_commands: 0,
     };
     let gates = [
@@ -60,6 +62,7 @@ fn catalog_gates_respect_runtime_context() {
         "`@`",
         "`collapse_turn_details`",
         "`vim_keybindings`",
+        "`statusLine`",
     ];
     let hidden = catalog::eligible(minimal);
     let all = catalog::eligible(full_context());
