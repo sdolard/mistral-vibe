@@ -4,28 +4,6 @@
 # This script installs or upgrades mistral-vibe with uv (installing uv if needed),
 # or upgrades it with Homebrew when Homebrew installed it
 
-# This installer requires bash. When invoked with another shell (e.g. `sh` on
-# Debian, which is dash), re-exec under bash if the script was given as a file
-# argument. When the script is piped on stdin (`curl ... | sh`), the invoking
-# shell may already have buffered part of it, so a re-exec would run a
-# truncated script: fail with an actionable message instead. Only re-exec a
-# file that verifiably is this installer — the grep marker must keep matching
-# the header line above — so a file coincidentally named like the invoking
-# shell is never executed. This prelude must stay valid POSIX shell syntax: it
-# runs before any bash-specific syntax below.
-if [ -z "${BASH_VERSION:-}" ]; then
-    if [ -f "$0" ] && grep -q '^# Mistral Vibe Installation Script' "$0" 2>/dev/null; then
-        if command -v bash >/dev/null 2>&1; then
-            exec bash "$0" "$@"
-        fi
-        echo "error: bash was not found on PATH; install bash and re-run this script with bash." >&2
-        exit 1
-    fi
-    echo "error: the Mistral Vibe installer requires bash." >&2
-    echo "Run it with bash: curl -LsSf https://mistral.ai/vibe/install.sh | bash" >&2
-    exit 1
-fi
-
 set -euo pipefail
 
 # Colors for output
