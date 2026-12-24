@@ -40,9 +40,10 @@ without enabling any rendering capability.
   relocation or opt-out. A committed relocation announces the destination
   runtime so its `statusLineEnabled` bit takes effect without a session-ID
   change.
-- Normalize every recognized terminal line boundary and strip ANSI/OSC
-  sequences and C0/C1 controls other than tab and line boundaries on the
-  server; keep the client's line and length bounds as defense in depth.
+- Normalize every recognized terminal line boundary and strip ANSI control
+  strings (OSC, DCS, SOS, PM and APC) and C0/C1 controls other than tab and
+  line boundaries on the server; keep the client's line and length bounds as
+  defense in depth.
 - Render at most the documented lines above the bottom bar, preserving its
   hit targets, selection and transcript minimum. Client-side checks are
   defense in depth, not a second implementation of command execution.

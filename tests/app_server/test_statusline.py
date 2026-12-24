@@ -117,9 +117,40 @@ def test_sanitize_strips_ansi_osc_and_controls() -> None:
 
 
 def test_sanitize_strips_c1_csi_osc_and_controls() -> None:
-    stdout = "\x9b31mred\x9b0m\n\x9d0;title\x07link\x9d0;title\x9c\n\x80b\x9fd"
+    stdout = "\x9b31mred\x9b0m\n\x9d0;title\x07link\x9d0;title\x9c\n\x80b\x8fd"
     lines, truncated = sanitize_and_bound(stdout)
     assert lines == ["red", "link", "bd"]
+    assert truncated is False
+
+
+_CONTROL_STRING_INTRODUCERS = (
+    "\x1bP",  # DCS
+    "\x1bX",  # SOS
+    "\x1b^",  # PM
+    "\x1b_",  # APC
+    "\x90",  # C1 DCS
+    "\x98",  # C1 SOS
+    "\x9e",  # C1 PM
+    "\x9f",  # C1 APC
+)
+
+
+@pytest.mark.parametrize("introducer", _CONTROL_STRING_INTRODUCERS)
+@pytest.mark.parametrize("terminator", ["\x1b\\", "\x9c"])
+def test_sanitize_strips_terminated_control_strings(
+    introducer: str, terminator: str
+) -> None:
+    lines, truncated = sanitize_and_bound(
+        f"before{introducer}pay\x07load{terminator}after"
+    )
+    assert lines == ["beforeafter"]
+    assert truncated is False
+
+
+@pytest.mark.parametrize("introducer", _CONTROL_STRING_INTRODUCERS)
+def test_sanitize_strips_unterminated_control_strings(introducer: str) -> None:
+    lines, truncated = sanitize_and_bound(f"before{introducer}hidden\nalso-hidden")
+    assert lines == ["before"]
     assert truncated is False
 
 

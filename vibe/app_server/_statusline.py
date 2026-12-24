@@ -5,10 +5,10 @@ The session adapter resolves the session context (workspace, resolved
 this module stays testable with fakes. The command runs through
 :func:`vibe.app_server._hook_process.run_hook_command`, the subprocess runner
 hooks use: JSON payload on stdin, timeout, process-group kill, captured
-stderr. Output is sanitized (ANSI/OSC/C0/C1 sequences and Unicode line
-boundaries) and bounded before it reaches a client. Telemetry never carries
-the command, its stdout or its stderr; the session adapter's emitter adds the
-standardized metadata block.
+stderr. Output is sanitized (ANSI control strings, C0/C1 controls and Unicode
+line boundaries) and bounded before it reaches a client. Telemetry never
+carries the command, its stdout or its stderr; the session adapter's emitter
+adds the standardized metadata block.
 """
 
 from __future__ import annotations
@@ -59,11 +59,14 @@ REPO_PROBE_TIMEOUT_S = 0.5
 _ENV_ALLOWLIST = frozenset({"PATH", "HOME", "USERPROFILE", "LANG", "LC_ALL", "TERM"})
 _EXTRA_ENV = {"NO_COLOR": "1"}
 
-# 7-/8-bit CSI and OSC sequences (BEL- or ST-terminated), two-char ESC
-# sequences and the remaining C0/C1 controls except tab and newline.
+# 7-/8-bit CSI and control strings, two-char ESC sequences and the remaining
+# C0/C1 controls except tab and newline. OSC allows BEL; the other control
+# strings end at ST or at the end of the output.
 _CONTROL_RE = re.compile(
     r"(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]"  # CSI
     r"|(?:\x1b\]|\x9d)[^\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c|$)"  # OSC
+    r"|(?:\x1b[PX^_]|[\x90\x98\x9e\x9f])[^\x1b\x9c]*"  # DCS/SOS/PM/APC
+    r"(?:\x1b\\|\x9c|$)"  # ST or end of output
     r"|\x1b[@-_]"  # two-char ESC
     r"|[\x00-\x08\x0b-\x1f\x7f-\x9f]"  # C0/C1 controls except \t and \n
 )
