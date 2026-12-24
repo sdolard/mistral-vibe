@@ -19,10 +19,7 @@ def enabled_handshake(*answers: dict[str, Any], enabled: bool = True) -> dict[st
 
 
 def render(
-    *lines: str,
-    truncated: bool = False,
-    busy: bool = False,
-    request_id: str = "1",
+    *lines: str, truncated: bool = False, busy: bool = False, request_id: str = "1"
 ) -> dict[str, Any]:
     """Build a render response tagged with the client nonce the scenario expects."""
     return {

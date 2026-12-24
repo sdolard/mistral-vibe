@@ -8,11 +8,6 @@ from scenarios.footer._statusline import enabled_handshake, stats
 handshake = enabled_handshake(enabled=False)
 request_methods = {"statusLine/render"}
 
-timeline: Timeline = [
-    advance(100),
-    stats(),
-    advance(1000),
-    take_snapshot(),
-]
+timeline: Timeline = [advance(100), stats(), advance(1000), take_snapshot()]
 
 screen_excludes = ("STATUSLINE-DISABLED",)

@@ -13,8 +13,7 @@ _NEW_TWO = "STATUSLINE-NEW-MODEL"
 
 handshake = {
     **enabled_handshake(
-        render(_OLD_ONE, _OLD_TWO),
-        render(_NEW_ONE, _NEW_TWO, request_id="2"),
+        render(_OLD_ONE, _OLD_TWO), render(_NEW_ONE, _NEW_TWO, request_id="2")
     ),
     "session/history/clear": {"state": cleared_state()},
 }

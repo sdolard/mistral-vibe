@@ -11,12 +11,6 @@ _LINE_TWO = "STATUSLINE-BOTTOM-APP-MODEL"
 handshake = enabled_handshake(render(_LINE_ONE, _LINE_TWO))
 request_methods = {"statusLine/render"}
 
-timeline: Timeline = [
-    advance(100),
-    stats(),
-    advance(1000),
-    "/model\r",
-    take_snapshot(),
-]
+timeline: Timeline = [advance(100), stats(), advance(1000), "/model\r", take_snapshot()]
 
 screen_contains = (_LINE_ONE, _LINE_TWO, "mistral-medium-3.5")
