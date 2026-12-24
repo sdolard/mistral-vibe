@@ -3980,6 +3980,59 @@ class HooksListResponse(ProtocolModel):
     untrusted_project_file: str | None = None
 
 
+class StatusLineRepoPayload(ProtocolModel):
+    """Repository identity a statusLine command receives. Additive across versions."""
+
+    name: str | None = None
+    branch: str | None = None
+
+
+class StatusLineModelPayload(ProtocolModel):
+    id: str
+    thinking: str | None = None
+
+
+class StatusLineContextPayload(ProtocolModel):
+    tokens: int = 0
+    window: int | None = None
+
+
+class StatusLineUsagePayload(ProtocolModel):
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cost_usd: float | None = None
+
+
+class StatusLinePayload(ProtocolModel):
+    """The JSON a statusLine command receives on stdin.
+
+    Versioned and additive: a newer server only adds fields, so commands
+    written against an older version keep working. Keys serialize camelCase,
+    like the rest of the app-server wire.
+    """
+
+    version: int = 1
+    repo: StatusLineRepoPayload = Field(default_factory=StatusLineRepoPayload)
+    model: StatusLineModelPayload
+    context: StatusLineContextPayload = Field(default_factory=StatusLineContextPayload)
+    usage: StatusLineUsagePayload = Field(default_factory=StatusLineUsagePayload)
+
+
+class StatusLineRenderParams(ProtocolModel):
+    session_id: str = Field(min_length=1)
+    # Client nonce echoed back so the client can discard stale answers.
+    request_id: str = Field(min_length=1)
+
+
+class StatusLineRenderResponse(ProtocolModel):
+    request_id: str
+    lines: list[str] = Field(default_factory=list)
+    truncated: bool = False
+    # A render was already running or queued for this session: the client
+    # keeps its previous lines.
+    busy: bool = False
+
+
 class SetupProviderView(ProtocolModel):
     """The onboarding surface of a resolved provider.
 

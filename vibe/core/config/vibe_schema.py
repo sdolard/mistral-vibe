@@ -1526,6 +1526,14 @@ class VibeConfigSchema(ConfigSchema):  # noqa: PLR0904 - the effective config re
             " terminal background."
         ),
     )
+    statusLine: Annotated[str | None, WithReplaceMerge()] = Field(
+        default=None,
+        description=(
+            "Shell command that renders extra footer lines. It receives a"
+            " versioned JSON payload on stdin and prints bounded lines on"
+            " stdout. A project-layer value applies only in trusted folders."
+        ),
+    )
     applied_migrations: Annotated[list[str], WithConcatMerge()] = Field(
         default_factory=list
     )
