@@ -6,8 +6,10 @@
 server alone reads the command, builds the versioned JSON payload, executes
 it within the documented resource bounds and sanitizes its stdout. Clients
 receive only the additive `statusLineEnabled` bit and a typed render response;
-they never need the command text. The payload is camelCase and additive, and
-contains no workspace path, credentials, command output or stderr.
+they never need the command text. Effective-config reads and journal exports
+redact the setting, and settings-field APIs omit it. The payload is camelCase
+and additive, and contains no workspace path, credentials, command output or
+stderr.
 
 A project-layer command runs only in a trusted project. The default is off:
 no command execution, render RPC or extra footer rows. The Rust client is a

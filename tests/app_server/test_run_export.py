@@ -96,6 +96,7 @@ def test_copied_journal_has_its_config_redacted(tmp_path: Path) -> None:
         "config": {
             "providers": [{"api_base": "https://user:secret@example.invalid/v1"}],
             "mcp_servers": [{"args": ["--token", "secret"], "env": {"K": "secret"}}],
+            "statusLine": "printf secret",
         },
     }
     (session_dir / METADATA_FILENAME).write_text(json.dumps(metadata))
@@ -117,6 +118,7 @@ def test_copied_journal_has_its_config_redacted(tmp_path: Path) -> None:
         "args": ["<redacted>", "<redacted>"],
         "env": {"K": "<redacted>"},
     }
+    assert copied_metadata["config"]["statusLine"] == "<redacted>"
     assert (copied / "messages.jsonl").read_text() == '{"role": "user"}\n'
     assert json.loads((session_dir / METADATA_FILENAME).read_text()) == metadata
 

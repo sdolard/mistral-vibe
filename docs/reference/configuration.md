@@ -246,6 +246,9 @@ app server owns execution and sanitization; the Rust client only renders the
 typed response above the existing bottom bar. The command itself is not put in
 the client `ConfigView`: clients receive only the additive
 `statusLineEnabled` boolean, defaulting to `false` on older servers.
+`config/effective/read` and journal exports replace the command with
+`<redacted>`, and the settings-field APIs omit the setting; edit it in trusted
+TOML rather than a settings UI.
 
 The payload version is `1`. New optional fields may be added without changing
 that version; consumers must ignore fields they do not know and tolerate
