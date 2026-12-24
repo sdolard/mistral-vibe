@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from e2e.app_server.context import stats_updated
-from e2e.app_server.events import SESSION_ID
+from e2e.app_server.events import SESSION_ID, runtime_updated
 
 
 def enabled_handshake(*answers: dict[str, Any], enabled: bool = True) -> dict[str, Any]:
@@ -34,4 +34,11 @@ def stats(session_id: str = SESSION_ID, context_tokens: int = 42_300) -> dict[st
     """Build a stats tick for the attached session."""
     event = stats_updated(context_tokens=context_tokens)
     event["params"]["sessionId"] = session_id
+    return event
+
+
+def runtime_enabled(enabled: bool) -> dict[str, Any]:
+    """Build the runtime update that projects the destination's opt-in bit."""
+    event = runtime_updated()
+    event["params"]["runtime"]["config"]["statusLineEnabled"] = enabled
     return event

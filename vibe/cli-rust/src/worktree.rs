@@ -182,7 +182,11 @@ pub fn track(app: &mut App, info: WorktreeInfo) -> bool {
 /// `/cd` sends move together, or `/cd` back to the checkout would find nothing
 /// to move.
 fn set_cwd(app: &mut App, cwd: String) {
+    let changed = app.session.cwd.as_deref() != Some(cwd.as_str());
     app.terminal_cwd.follow(&cwd);
     app.session.agent_config.cwd = Some(cwd.clone());
     app.session.cwd = Some(cwd);
+    if changed {
+        crate::status_line::follow_cwd(app);
+    }
 }

@@ -124,6 +124,60 @@ async fn a_failed_render_clears_lines_but_a_session_switch_also_invalidates_late
 }
 
 #[tokio::test]
+async fn a_cwd_move_clears_lines_schedules_a_render_and_invalidates_late_answers() {
+    let mut app = app();
+    app.session.cwd = Some("/work/old".into());
+    app.session.agent_config.cwd = Some("/work/old".into());
+    app.status_line.lines = vec!["old".into()];
+    flight(&mut app, 1);
+
+    vibe_rs::cwd::follow(&mut app, "/work/new".into());
+
+    assert!(app.status_line.lines.is_empty());
+    assert!(app.status_line.in_flight.is_none());
+    assert!(app.status_line.refresh_at.is_some());
+    assert_eq!(app.status_line.session_id.as_deref(), Some(SESSION));
+
+    status_line::apply_event(&mut app, event(1, Some(response("1", vec!["late".into()]))));
+    assert!(app.status_line.lines.is_empty());
+}
+
+#[tokio::test]
+async fn a_server_cwd_patch_also_clears_and_schedules_a_render() {
+    let mut app = app();
+    app.session.cwd = Some("/work/old".into());
+    app.session.agent_config.cwd = Some("/work/old".into());
+    app.status_line.lines = vec!["old".into()];
+    flight(&mut app, 1);
+    let patch = serde_json::json!([
+        {"op": "replace", "path": "/cwd", "value": "/work/new"}
+    ]);
+
+    vibe_rs::worktree::track_patch(&mut app, &patch);
+
+    assert!(app.status_line.lines.is_empty());
+    assert!(app.status_line.in_flight.is_none());
+    assert!(app.status_line.refresh_at.is_some());
+}
+
+#[tokio::test]
+async fn following_the_same_cwd_keeps_the_current_render() {
+    let mut app = app();
+    app.session.cwd = Some("/work/repo".into());
+    app.session.agent_config.cwd = Some("/work/repo".into());
+    app.status_line.lines = vec!["current".into()];
+    app.status_line.refresh_at = Some(vibe_rs::clock::now());
+    flight(&mut app, 1);
+    let deadline = app.status_line.refresh_at;
+
+    vibe_rs::cwd::follow(&mut app, "/work/repo".into());
+
+    assert_eq!(app.status_line.lines, ["current"]);
+    assert!(app.status_line.in_flight.is_some());
+    assert_eq!(app.status_line.refresh_at, deadline);
+}
+
+#[tokio::test]
 async fn response_lines_are_bounded_again_in_the_client() {
     let mut app = app();
     flight(&mut app, 1);
@@ -163,6 +217,27 @@ async fn embedded_line_breaks_cannot_inject_extra_rows() {
 
     assert_eq!(app.status_line.lines, vec!["first", "second"]);
     assert!(app.status_line.truncated);
+}
+
+#[tokio::test]
+async fn every_terminal_line_boundary_cannot_inject_extra_rows() {
+    for boundary in [
+        "\n", "\r", "\r\n", "\u{b}", "\u{c}", "\u{1c}", "\u{1d}", "\u{1e}", "\u{85}", "\u{2028}",
+        "\u{2029}",
+    ] {
+        let mut app = app();
+        flight(&mut app, 1);
+        status_line::apply_event(
+            &mut app,
+            event(
+                1,
+                Some(response("1", vec![format!("first{boundary}injected")])),
+            ),
+        );
+
+        assert_eq!(app.status_line.lines, ["first"], "boundary {boundary:?}");
+        assert!(app.status_line.truncated, "boundary {boundary:?}");
+    }
 }
 
 #[test]

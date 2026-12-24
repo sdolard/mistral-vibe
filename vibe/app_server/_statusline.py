@@ -5,9 +5,10 @@ The session adapter resolves the session context (workspace, resolved
 this module stays testable with fakes. The command runs through
 :func:`vibe.app_server._hook_process.run_hook_command`, the subprocess runner
 hooks use: JSON payload on stdin, timeout, process-group kill, captured
-stderr. Output is sanitized (ANSI/OSC/control sequences, CRLF) and bounded
-before it reaches a client. Telemetry never carries the command, its stdout
-or its stderr; the session adapter's emitter adds the standardized metadata block.
+stderr. Output is sanitized (ANSI/OSC/C0/C1 sequences and Unicode line
+boundaries) and bounded before it reaches a client. Telemetry never carries
+the command, its stdout or its stderr; the session adapter's emitter adds the
+standardized metadata block.
 """
 
 from __future__ import annotations
@@ -58,14 +59,25 @@ REPO_PROBE_TIMEOUT_S = 0.5
 _ENV_ALLOWLIST = frozenset({"PATH", "HOME", "USERPROFILE", "LANG", "LC_ALL", "TERM"})
 _EXTRA_ENV = {"NO_COLOR": "1"}
 
-# CSI sequences, OSC sequences (BEL- or ST-terminated), two-char ESC sequences
-# and the remaining C0 controls except tab and newline.
+# 7-/8-bit CSI and OSC sequences (BEL- or ST-terminated), two-char ESC
+# sequences and the remaining C0/C1 controls except tab and newline.
 _CONTROL_RE = re.compile(
-    r"\x1b\[[0-9;?]*[ -/]*[@-~]"  # CSI
-    r"|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"  # OSC
+    r"(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]"  # CSI
+    r"|(?:\x1b\]|\x9d)[^\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c|$)"  # OSC
     r"|\x1b[@-_]"  # two-char ESC
-    r"|[\x00-\x08\x0b-\x1f\x7f]"  # C0 controls except \t and \n, and DEL
+    r"|[\x00-\x08\x0b-\x1f\x7f-\x9f]"  # C0/C1 controls except \t and \n
 )
+_LINE_BREAK_TRANSLATION = str.maketrans({
+    "\r": "\n",
+    "\x0b": "\n",
+    "\x0c": "\n",
+    "\x1c": "\n",
+    "\x1d": "\n",
+    "\x1e": "\n",
+    "\x85": "\n",
+    "\u2028": "\n",
+    "\u2029": "\n",
+})
 
 
 def _allowlist_env() -> Mapping[str, str]:
@@ -213,7 +225,8 @@ def sanitize_and_bound(stdout: str) -> tuple[list[str], bool]:
     truncated = len(encoded) > MAX_OUTPUT_BYTES
     if truncated:
         stdout = encoded[:MAX_OUTPUT_BYTES].decode("utf-8", errors="ignore")
-    text = _CONTROL_RE.sub("", stdout.replace("\r\n", "\n").replace("\r", "\n"))
+    normalized = stdout.replace("\r\n", "\n").translate(_LINE_BREAK_TRANSLATION)
+    text = _CONTROL_RE.sub("", normalized)
     raw_lines = text.split("\n")
     while raw_lines and not raw_lines[-1].strip():
         raw_lines.pop()

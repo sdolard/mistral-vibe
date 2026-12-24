@@ -35,8 +35,14 @@ without enabling any rendering capability.
   sanitization and telemetry on the app server; project config must pass the
   existing trust merge.
 - Use the typed `statusLine/render` models and camelCase wire fields. Fence
-  answers by session and request nonce, coalesce refreshes, and abort/clear on
-  session switch or opt-out.
+  answers by session and request nonce, track the cwd that scheduled each
+  render, coalesce refreshes, and abort/clear on session switch, real cwd
+  relocation or opt-out. A committed relocation announces the destination
+  runtime so its `statusLineEnabled` bit takes effect without a session-ID
+  change.
+- Normalize every recognized terminal line boundary and strip ANSI/OSC
+  sequences and C0/C1 controls other than tab and line boundaries on the
+  server; keep the client's line and length bounds as defense in depth.
 - Render at most the documented lines above the bottom bar, preserving its
   hit targets, selection and transcript minimum. Client-side checks are
   defense in depth, not a second implementation of command execution.

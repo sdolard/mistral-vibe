@@ -7850,6 +7850,7 @@ class UnifiedHarnessBackendHostAdapter:  # noqa: PLR0904 - implements app-server
                     history=PageRequest(limit=_RELOCATION_HISTORY_LIMIT),
                 )
             )
+        await backend.announce_relocated_runtime()
         return response
 
     async def _persist_detached_relocation_metadata(
@@ -15171,6 +15172,10 @@ class UnifiedHarnessBackendAdapter(  # noqa: PLR0904 - implements app-server ses
 
     def runtime_updated_params(self) -> RuntimeUpdatedParams:
         return RuntimeUpdatedParams(session_id=self.session_id, runtime=self._runtime)
+
+    async def announce_relocated_runtime(self) -> None:
+        """Publish the runtime projected from a committed relocation."""
+        await self._announce_runtime()
 
     def publish_goal_patch(self, patch: tuple[JsonPatchOperation, ...]) -> None:
         if self._translating_update:

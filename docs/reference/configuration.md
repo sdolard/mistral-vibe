@@ -275,12 +275,14 @@ missing optional fields.
   context percentage, credentials, command text, stdout or stderr.
 
 Execution is bounded to 3 seconds. stdout is capped at 8 KiB, 3 lines and 256
-characters per line, with `…` marking truncation; ANSI/OSC/control sequences
-are stripped and CRLF is normalized. The environment is limited to `PATH`,
-`HOME`, `USERPROFILE`, `LANG`, `LC_ALL`, `TERM` and `NO_COLOR=1`. stderr is
-captured within bounds and is never logged or sent as telemetry. Render
-telemetry contains only timing, line count, truncation, payload version and a
-failure reason.
+characters per line, with `…` marking truncation. ANSI/OSC sequences and
+C0/C1 controls other than tab and line boundaries are stripped; CR, CRLF and
+every other recognized terminal line boundary, including NEL, LS and PS, are
+normalized to separate lines. The
+environment is limited to `PATH`, `HOME`, `USERPROFILE`, `LANG`, `LC_ALL`,
+`TERM` and `NO_COLOR=1`. stderr is captured within bounds and is never logged
+or sent as telemetry. Render telemetry's event-specific properties contain
+only timing, line count, truncation, payload version and a failure reason.
 
 [`scripts/statusline_demo.py`](../../scripts/statusline_demo.py) is a generic
 example. It reads the payload and prints exactly two bounded lines:

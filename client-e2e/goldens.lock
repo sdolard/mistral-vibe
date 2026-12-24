@@ -673,6 +673,12 @@ footer/statusline_bottom_app 1d5b122bfbba
 
 footer/statusline_bounded 80c246eab54f
 
+footer/statusline_cd dd4a5098bf31
+
+footer/statusline_cd_opt_in 787f9fc19be8
+
+footer/statusline_cd_opt_out db6b12d7763a
+
 footer/statusline_demo 7e84a5e8dec9
 
 footer/statusline_disabled 1a8a9996edd2

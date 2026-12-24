@@ -2240,12 +2240,17 @@ response when its session or nonce is stale, and keep the previous lines on a
 timeout returns an empty line list and emits the bounded failure telemetry;
 transport failures likewise leave no new lines to render.
 
-The CLI schedules renders on session adoption and `session/statsUpdated`, with
-a 1 second UI-clock debounce and one in-flight request plus one coalesced
+The CLI schedules renders on session adoption, `session/statsUpdated`, runtime
+config changes and every real working-directory relocation, including `/cd`,
+with a 1 second UI-clock debounce and one in-flight request plus one coalesced
 latest request. Its transport timeout is 4 seconds, around the server's
-3-second command limit. Switching sessions aborts the client task, clears the
-lines immediately and invalidates late answers. Disabling the setting does the
-same.
+3-second command limit. Switching sessions or relocating the current session
+aborts the client task, clears the lines immediately and invalidates late
+answers; repeated notifications for the same session and folder do not restart
+a render. Disabling the setting does the same. After a committed relocation,
+the app server emits `runtime/updated` with the destination's
+`statusLineEnabled` bit, so moving between projects can opt in or out without
+changing session ID.
 
 The renderer paints at most 3 lines above `bottom_bar`, ellipsizes them to the
 terminal width and hides them below 15 terminal rows or when the transcript

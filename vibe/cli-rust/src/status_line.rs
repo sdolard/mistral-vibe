@@ -6,6 +6,7 @@ use tokio::task::AbortHandle;
 use crate::app::App;
 use crate::clock::{self, UiInstant};
 use crate::server::{method, Client, StatusLineRenderParams, StatusLineRenderResponse};
+use crate::utils::text::LINE_BREAKS;
 
 pub const DEBOUNCE: Duration = Duration::from_millis(1_000);
 pub const RPC_TIMEOUT: Duration = Duration::from_secs(4);
@@ -17,6 +18,7 @@ pub struct State {
     pub lines: Vec<String>,
     pub truncated: bool,
     pub session_id: Option<String>,
+    pub cwd: Option<String>,
     pub next_request_id: u64,
     pub in_flight: Option<InFlight>,
     pub queued: bool,
@@ -39,6 +41,16 @@ pub fn enabled(app: &App) -> bool {
     app.session.startup_config.status_line_enabled
 }
 
+fn set_context(app: &mut App) {
+    app.status_line.session_id = app.session.session_id.clone();
+    app.status_line.cwd = app.session.cwd.clone();
+}
+
+fn context_changed(app: &App) -> bool {
+    app.status_line.session_id.as_deref() != app.session.session_id.as_deref()
+        || app.status_line.cwd.as_deref() != app.session.cwd.as_deref()
+}
+
 pub fn reset(app: &mut App) {
     if let Some(in_flight) = app.status_line.in_flight.take() {
         in_flight.abort.abort();
@@ -46,6 +58,7 @@ pub fn reset(app: &mut App) {
     app.status_line.lines.clear();
     app.status_line.truncated = false;
     app.status_line.session_id = None;
+    app.status_line.cwd = None;
     app.status_line.queued = false;
     app.status_line.refresh_at = None;
 }
@@ -63,8 +76,16 @@ pub fn follow_session(app: &mut App) {
         reset(app);
         return;
     }
-    app.status_line.session_id = app.session.session_id.clone();
+    set_context(app);
     schedule(app);
+}
+
+pub fn follow_cwd(app: &mut App) {
+    if !context_changed(app) {
+        return;
+    }
+    reset(app);
+    follow_session(app);
 }
 
 pub fn on_stats(app: &mut App, session_id: Option<&str>) {
@@ -75,9 +96,9 @@ pub fn on_stats(app: &mut App, session_id: Option<&str>) {
         reset(app);
         return;
     }
-    if app.status_line.session_id.as_deref() != app.session.session_id.as_deref() {
+    if context_changed(app) {
         reset(app);
-        app.status_line.session_id = app.session.session_id.clone();
+        set_context(app);
     }
     schedule(app);
 }
@@ -92,9 +113,9 @@ pub fn fire_due(app: &mut App, client: &Arc<Client>) {
         reset(app);
         return;
     }
-    if app.status_line.session_id.as_deref() != app.session.session_id.as_deref() {
+    if context_changed(app) {
         reset(app);
-        app.status_line.session_id = app.session.session_id.clone();
+        set_context(app);
     }
     if app.status_line.in_flight.is_some() {
         app.status_line.queued = true;
@@ -197,9 +218,9 @@ fn bound_lines(lines: Vec<String>) -> (Vec<String>, bool) {
         .into_iter()
         .take(MAX_LINES)
         .map(|line| {
-            // The server strips line breaks, but never let a malformed response
+            // The server normalizes line breaks, but never let a malformed response
             // inject an additional terminal row.
-            let mut parts = line.split(['\r', '\n']);
+            let mut parts = line.split(LINE_BREAKS);
             let first = parts.next().unwrap_or_default();
             if parts.next().is_some() {
                 truncated = true;

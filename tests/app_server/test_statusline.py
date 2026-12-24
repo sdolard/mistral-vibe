@@ -116,9 +116,38 @@ def test_sanitize_strips_ansi_osc_and_controls() -> None:
     assert truncated is False
 
 
+def test_sanitize_strips_c1_csi_osc_and_controls() -> None:
+    stdout = "\x9b31mred\x9b0m\n\x9d0;title\x07link\x9d0;title\x9c\n\x80b\x9fd"
+    lines, truncated = sanitize_and_bound(stdout)
+    assert lines == ["red", "link", "bd"]
+    assert truncated is False
+
+
 def test_sanitize_normalizes_crlf_and_drops_trailing_blanks() -> None:
     lines, truncated = sanitize_and_bound("a\r\nb\rc\n\n\n")
     assert lines == ["a", "b", "c"]
+    assert truncated is False
+
+
+@pytest.mark.parametrize(
+    "boundary",
+    [
+        "\n",
+        "\r",
+        "\r\n",
+        "\x0b",
+        "\x0c",
+        "\x1c",
+        "\x1d",
+        "\x1e",
+        "\x85",
+        "\u2028",
+        "\u2029",
+    ],
+)
+def test_sanitize_normalizes_every_terminal_line_boundary(boundary: str) -> None:
+    lines, truncated = sanitize_and_bound(f"a{boundary}b")
+    assert lines == ["a", "b"]
     assert truncated is False
 
 
@@ -401,3 +430,29 @@ async def test_render_runs_the_real_command_with_the_payload_on_stdin(
         "red",
     ]
     assert response.truncated is False
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="shell quoting differs on Windows")
+@pytest.mark.asyncio
+async def test_render_kills_a_real_command_that_exceeds_its_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vibe.app_server import _statusline as statusline_module
+
+    monkeypatch.setattr(statusline_module, "RENDER_TIMEOUT_S", 0.05)
+    command = f"{shlex.quote(sys.executable)} -c " + shlex.quote(
+        "import time; time.sleep(5)"
+    )
+    recorder = _Recorder()
+    line = StatusLine(
+        session_context=_context(
+            lambda session_id: _session(command=command, workspace=tmp_path)
+        ),
+        emit=recorder,
+    )
+
+    response = await _render(line, _params())
+
+    assert response.lines == []
+    assert recorder.events[0][0] == "vibe.statusline.render_failed"
+    assert recorder.events[0][1]["failure_reason"] == "timeout"
