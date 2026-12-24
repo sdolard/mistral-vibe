@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 import json
 from pathlib import Path
 import shlex
@@ -16,6 +16,8 @@ from vibe.app_server._statusline import (
     MAX_LINE_CHARS,
     MAX_LINES,
     PAYLOAD_VERSION,
+    RepoIdentityCache,
+    SessionContext,
     StatusLine,
     StatusLineSession,
     build_payload,
@@ -53,6 +55,13 @@ def _session(command: str | None = "cmd", **overrides: Any) -> StatusLineSession
     }
     fields.update(overrides)
     return StatusLineSession(**fields)
+
+
+def _context(resolve: Callable[[str], StatusLineSession | None]) -> SessionContext:
+    async def async_resolve(session_id: str) -> StatusLineSession | None:
+        return resolve(session_id)
+
+    return async_resolve
 
 
 def _params(session_id: str = "s1", request_id: str = "r1") -> dict[str, Any]:
@@ -142,7 +151,7 @@ async def test_render_success_returns_lines_and_emits() -> None:
         return "l1\nl2\n"
 
     line = StatusLine(
-        session_context=lambda session_id: _session(),
+        session_context=_context(lambda session_id: _session()),
         emit=recorder,
         run_command=fake_run,
     )
@@ -175,7 +184,7 @@ async def test_render_feature_off_runs_nothing() -> None:
 
     for command in (None, "   "):
         line = StatusLine(
-            session_context=lambda session_id, c=command: _session(command=c),
+            session_context=_context(lambda session_id, c=command: _session(command=c)),
             emit=recorder,
             run_command=fake_run,
         )
@@ -188,7 +197,9 @@ async def test_render_feature_off_runs_nothing() -> None:
 
 @pytest.mark.asyncio
 async def test_render_unknown_session_is_not_found() -> None:
-    line = StatusLine(session_context=lambda session_id: None, emit=_Recorder())
+    line = StatusLine(
+        session_context=_context(lambda session_id: None), emit=_Recorder()
+    )
     with pytest.raises(RequestFailure) as exc_info:
         await line.dispatch("statusLine/render", _params(session_id="nope"))
     assert exc_info.value.code == ProtocolErrorCode.NOT_FOUND
@@ -211,7 +222,7 @@ async def test_render_failure_emits_reason(
         raise error
 
     line = StatusLine(
-        session_context=lambda session_id: _session(),
+        session_context=_context(lambda session_id: _session()),
         emit=recorder,
         run_command=fake_run,
     )
@@ -232,7 +243,7 @@ async def test_render_cancellation_emits_and_propagates() -> None:
         raise asyncio.CancelledError
 
     line = StatusLine(
-        session_context=lambda session_id: _session(),
+        session_context=_context(lambda session_id: _session()),
         emit=recorder,
         run_command=fake_run,
     )
@@ -256,7 +267,7 @@ async def test_render_busy_when_a_render_is_in_flight_and_one_queued() -> None:
         return "line\n"
 
     line = StatusLine(
-        session_context=lambda session_id: _session(),
+        session_context=_context(lambda session_id: _session()),
         emit=_Recorder(),
         run_command=blocking_run,
     )
@@ -300,7 +311,7 @@ async def test_render_serializes_renders_of_one_session() -> None:
         return "line\n"
 
     line = StatusLine(
-        session_context=lambda session_id: _session(),
+        session_context=_context(lambda session_id: _session()),
         emit=_Recorder(),
         run_command=fake_run,
     )
@@ -311,6 +322,47 @@ async def test_render_serializes_renders_of_one_session() -> None:
         )
     )
     assert max_in_flight == 1
+
+
+@pytest.mark.asyncio
+async def test_repo_identity_cache_reuses_the_probe_until_its_ttl() -> None:
+    now = 0.0
+    calls = 0
+
+    async def probe(_workspace: Path) -> tuple[str | None, str | None]:
+        nonlocal calls
+        calls += 1
+        return "repo", "main"
+
+    cache = RepoIdentityCache(probe=probe, ttl_s=5.0, monotonic=lambda: now)
+    workspace = Path("/workspace")
+    assert await cache.get(workspace) == ("repo", "main")
+    assert await cache.get(workspace) == ("repo", "main")
+    assert calls == 1
+
+    now = 6.0
+    assert await cache.get(workspace) == ("repo", "main")
+    assert calls == 2
+
+
+@pytest.mark.asyncio
+async def test_repo_identity_cache_keeps_the_last_identity_on_probe_failure() -> None:
+    now = 0.0
+    calls = 0
+
+    async def probe(_workspace: Path) -> tuple[str | None, str | None]:
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            raise TimeoutError
+        return "repo", "main"
+
+    cache = RepoIdentityCache(probe=probe, ttl_s=5.0, monotonic=lambda: now)
+    workspace = Path("/workspace")
+    assert await cache.get(workspace) == ("repo", "main")
+    now = 6.0
+    assert await cache.get(workspace) == ("repo", "main")
+    assert calls == 2
 
 
 def test_statusline_config_field_defaults_off() -> None:
@@ -337,8 +389,8 @@ async def test_render_runs_the_real_command_with_the_payload_on_stdin(
     )
     command = f"{shlex.quote(sys.executable)} {shlex.quote(str(script))}"
     line = StatusLine(
-        session_context=lambda session_id: _session(
-            command=command, workspace=tmp_path
+        session_context=_context(
+            lambda session_id: _session(command=command, workspace=tmp_path)
         ),
         emit=_Recorder(),
     )

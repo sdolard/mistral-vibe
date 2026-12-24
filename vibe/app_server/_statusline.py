@@ -1,13 +1,13 @@
 """The ``statusLine/render`` RPC: run the configured command, return footer lines.
 
-The host resolves the session context (workspace, resolved ``statusLine``
-setting, model, stats, repo identity) and injects it here, so this module
-stays testable with fakes. The command runs through
+The session adapter resolves the session context (workspace, resolved
+``statusLine`` setting, model, stats, repo identity) and injects it here, so
+this module stays testable with fakes. The command runs through
 :func:`vibe.app_server._hook_process.run_hook_command`, the subprocess runner
 hooks use: JSON payload on stdin, timeout, process-group kill, captured
 stderr. Output is sanitized (ANSI/OSC/control sequences, CRLF) and bounded
 before it reaches a client. Telemetry never carries the command, its stdout
-or its stderr; the host's emitter adds the standardized metadata block.
+or its stderr; the session adapter's emitter adds the standardized metadata block.
 """
 
 from __future__ import annotations
@@ -15,12 +15,13 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
+from functools import partial
 import json
 import os
 from pathlib import Path
 import re
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from vibe.app_server._dispatch import RequestFailure, method_not_found, validate_params
 from vibe.app_server._hook_process import HookCommandError, run_hook_command
@@ -36,6 +37,10 @@ from vibe.app_server.protocol import (
     StatusLineRepoPayload,
     StatusLineUsagePayload,
 )
+from vibe.core.git.errors import GitError
+
+if TYPE_CHECKING:
+    from vibe.core.trusted_folders import TrustedFoldersManager
 
 STATUSLINE_METHODS = frozenset({"statusLine/render"})
 
@@ -47,6 +52,8 @@ MAX_LINE_CHARS = 256
 # One render in flight plus one queued per session; further requests get a
 # busy answer so a slow command cannot grow an unbounded queue.
 MAX_ACTIVE_PER_SESSION = 2
+REPO_CACHE_TTL_S = 5.0
+REPO_PROBE_TIMEOUT_S = 0.5
 
 _ENV_ALLOWLIST = frozenset({"PATH", "HOME", "USERPROFILE", "LANG", "LC_ALL", "TERM"})
 _EXTRA_ENV = {"NO_COLOR": "1"}
@@ -70,7 +77,7 @@ def _allowlist_env() -> Mapping[str, str]:
 
 @dataclass(frozen=True, slots=True)
 class StatusLineSession:
-    """What one render reads from a session, resolved by the host."""
+    """What one render reads from a session, resolved by its adapter."""
 
     workspace: Path
     command: str | None
@@ -82,9 +89,99 @@ class StatusLineSession:
     context_window: int | None = None
 
 
-type SessionContext = Callable[[str], StatusLineSession | None]
+type RepoIdentity = tuple[str | None, str | None]
+type RepoProbe = Callable[[Path], Awaitable[RepoIdentity]]
+type SessionContext = Callable[[str], Awaitable[StatusLineSession | None]]
 type Emit = Callable[[str, Mapping[str, Any]], None]
 type RunCommand = Callable[..., Awaitable[str]]
+
+
+def _read_repo_identity(
+    workspace: Path, *, trust_store: TrustedFoldersManager | None = None
+) -> RepoIdentity:
+    """Read a checkout's identity without making a failed probe fatal."""
+    from vibe.core.git.repo import GitRepo
+
+    try:
+        with GitRepo.open(workspace, trust_store=trust_store) as repo:
+            return repo.paths.repo_root.name or None, repo.branch()
+    except (GitError, OSError):
+        return None, None
+
+
+async def _probe_repo_identity(
+    workspace: Path, *, trust_store: TrustedFoldersManager | None = None
+) -> RepoIdentity:
+    return await asyncio.to_thread(
+        _read_repo_identity, workspace, trust_store=trust_store
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _RepoCacheEntry:
+    workspace: Path
+    expires_at: float
+    identity: RepoIdentity
+
+
+class RepoIdentityCache:
+    """A short-lived, single-flight best-effort Git identity probe."""
+
+    def __init__(
+        self,
+        probe: RepoProbe | None = None,
+        *,
+        trust_store: TrustedFoldersManager | None = None,
+        ttl_s: float = REPO_CACHE_TTL_S,
+        timeout_s: float = REPO_PROBE_TIMEOUT_S,
+        monotonic: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._probe = (
+            probe
+            if probe is not None
+            else partial(_probe_repo_identity, trust_store=trust_store)
+        )
+        self._ttl_s = ttl_s
+        self._timeout_s = timeout_s
+        self._monotonic = monotonic
+        self._entry: _RepoCacheEntry | None = None
+        self._lock: asyncio.Lock | None = None
+
+    async def get(self, workspace: Path) -> RepoIdentity:
+        entry = self._entry
+        now = self._monotonic()
+        if (
+            entry is not None
+            and entry.workspace == workspace
+            and entry.expires_at > now
+        ):
+            return entry.identity
+        lock = self._lock
+        if lock is None:
+            lock = self._lock = asyncio.Lock()
+        async with lock:
+            entry = self._entry
+            now = self._monotonic()
+            if (
+                entry is not None
+                and entry.workspace == workspace
+                and entry.expires_at > now
+            ):
+                return entry.identity
+            try:
+                identity = await asyncio.wait_for(
+                    self._probe(workspace), timeout=self._timeout_s
+                )
+            except (TimeoutError, GitError, OSError):
+                identity = (
+                    entry.identity
+                    if entry is not None and entry.workspace == workspace
+                    else (None, None)
+                )
+            self._entry = _RepoCacheEntry(
+                workspace, self._monotonic() + self._ttl_s, identity
+            )
+            return identity
 
 
 def build_payload(ctx: StatusLineSession) -> dict[str, Any]:
@@ -157,7 +254,7 @@ class StatusLine:
                 raise method_not_found(method)
 
     async def _render(self, params: StatusLineRenderParams) -> StatusLineRenderResponse:
-        ctx = self._session_context(params.session_id)
+        ctx = await self._session_context(params.session_id)
         if ctx is None:
             raise RequestFailure(
                 ProtocolErrorCode.NOT_FOUND, f"Session not found: {params.session_id}"

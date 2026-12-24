@@ -339,6 +339,7 @@ SERVER_METHODS: tuple[str, ...] = (
     "vibebot/deliver",
     "vibebot/follow",
     "vibebot/localTools",
+    "statusLine/render",
     "storage/usage/refresh",
     "telemetry/record",
     "voice/transcribeStart",
