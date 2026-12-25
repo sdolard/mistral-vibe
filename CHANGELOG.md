@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.9+sdolard.1] - 2026-12-25
+
+### Changed
+
+- Custom fork build on top of upstream 3.2.9: the fork patches (opt-in `statusLine` status footer, loopback peer registry between interactive CLIs, `install.sh` bash guard) carry forward unchanged.
+
 ## [3.2.9] - 2026-12-23
 
 ### Added
