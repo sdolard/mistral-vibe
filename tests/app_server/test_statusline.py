@@ -81,12 +81,25 @@ def test_payload_carries_the_versioned_contract() -> None:
     ctx = _session()
     payload = build_payload(ctx)
     assert payload["version"] == PAYLOAD_VERSION == 1
+    assert "session" not in payload
     assert payload["repo"] == {"name": "mistral-vibe", "branch": "main"}
     assert payload["model"] == {"id": "mistral-large-4", "thinking": "high"}
     assert payload["context"] == {"tokens": 1234, "window": 1_000_000}
     assert payload["usage"]["tokensIn"] == 100
     assert payload["usage"]["tokensOut"] == 50
     assert payload["usage"]["costUsd"] == pytest.approx(ctx.stats.session_cost)
+
+
+def test_payload_adds_session_id_and_compaction_threshold() -> None:
+    payload = build_payload(
+        _session(session_id="session-123", compaction_threshold=800_000)
+    )
+    assert payload["session"] == {"id": "session-123"}
+    assert payload["context"] == {
+        "tokens": 1234,
+        "window": 1_000_000,
+        "compactionThreshold": 800_000,
+    }
 
 
 def test_payload_omits_none_fields_and_unpriced_cost() -> None:
@@ -103,6 +116,7 @@ def test_payload_omits_none_fields_and_unpriced_cost() -> None:
         context_window=None,
     )
     payload = build_payload(ctx)
+    assert "session" not in payload
     assert payload["repo"] == {}
     assert payload["model"] == {"id": "mistral-large-4"}
     assert payload["context"] == {"tokens": 0}

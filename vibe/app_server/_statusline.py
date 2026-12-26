@@ -38,6 +38,7 @@ from vibe.app_server.protocol import (
     StatusLineRenderParams,
     StatusLineRenderResponse,
     StatusLineRepoPayload,
+    StatusLineSessionPayload,
     StatusLineUsagePayload,
 )
 from vibe.core.git.errors import GitError
@@ -75,9 +76,11 @@ class StatusLineSession:
     model_id: str
     thinking: str | None
     stats: AgentStatsSnapshot
+    session_id: str | None = None
     repo_name: str | None = None
     repo_branch: str | None = None
     context_window: int | None = None
+    compaction_threshold: int | None = None
 
 
 type RepoIdentity = tuple[str | None, str | None]
@@ -181,10 +184,17 @@ def build_payload(ctx: StatusLineSession) -> dict[str, Any]:
     priced = bool(stats.input_price_per_million or stats.output_price_per_million)
     payload = StatusLinePayload(
         version=PAYLOAD_VERSION,
+        session=(
+            StatusLineSessionPayload(id=ctx.session_id)
+            if ctx.session_id is not None
+            else None
+        ),
         repo=StatusLineRepoPayload(name=ctx.repo_name, branch=ctx.repo_branch),
         model=StatusLineModelPayload(id=ctx.model_id, thinking=ctx.thinking),
         context=StatusLineContextPayload(
-            tokens=stats.context_tokens, window=ctx.context_window
+            tokens=stats.context_tokens,
+            window=ctx.context_window,
+            compaction_threshold=ctx.compaction_threshold,
         ),
         usage=StatusLineUsagePayload(
             tokens_in=stats.session_prompt_tokens,

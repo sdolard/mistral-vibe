@@ -37,7 +37,9 @@ async def test_statusline_render_uses_the_live_session_context(
         "payload = json.load(sys.stdin)\n"
         "print(payload['repo']['name'] + '@' + payload['repo']['branch'])\n"
         "print(payload['model']['id'] + ' ' + payload['model']['thinking'] + ' ' "
-        "+ str(payload['context']['window']))\n",
+        "+ str(payload['context']['window']) + ' ' "
+        "+ str(payload['context']['compactionThreshold']))\n"
+        "print(payload['session']['id'])\n",
         encoding="utf-8",
     )
     command = f"{shlex.quote(sys.executable)} {shlex.quote(str(script))}"
@@ -63,6 +65,7 @@ async def test_statusline_render_uses_the_live_session_context(
                     "alias": "fake-model",
                     "thinking": "high",
                     "max_context_length": 1_000_000,
+                    "auto_compact_threshold": 800_000,
                 }
             ],
         }),
@@ -99,14 +102,19 @@ async def test_statusline_render_uses_the_live_session_context(
         response = result.response
         assert isinstance(response, StatusLineRenderResponse)
         assert response.request_id == "request-1"
-        assert response.lines == ["repo@main", "fake-model high 1000000"]
+        assert response.lines == [
+            "repo@main",
+            "fake-model high 1000000 800000",
+            adapter.session_id,
+        ]
         assert response.truncated is False
         assert [name for name, _ in events] == ["vibe.statusline.render_succeeded"]
         properties = events[0][1]
-        assert properties["line_count"] == 2
+        assert properties["line_count"] == 3
         assert properties["payload_version"] == 1
         assert command not in str(properties)
         assert "repo@main" not in str(properties)
+        assert adapter.session_id not in str(properties)
 
         with pytest.raises(RequestFailure) as refused:
             await adapter.dispatch_extension(

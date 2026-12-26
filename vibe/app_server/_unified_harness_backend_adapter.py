@@ -16174,9 +16174,11 @@ class UnifiedHarnessBackendAdapter(  # noqa: PLR0904 - implements app-server ses
             model_id=active_model.name,
             thinking=active_model.thinking,
             stats=self._runtime.stats,
+            session_id=self.session_id,
             repo_name=repo_name,
             repo_branch=repo_branch,
             context_window=active_model.max_context_length,
+            compaction_threshold=self._runtime.context_window,
         )
 
     def _emit_statusline(self, name: str, properties: Mapping[str, Any]) -> None:
