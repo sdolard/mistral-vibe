@@ -20,6 +20,22 @@ The command contract and its numeric bounds are specified in
 the RPC and client fencing rules are in
 [Status line render](../reference/app-server-protocol.md#status-line-render).
 
+**Typed segments (extended 2026-12-26, fork ticket #9, after explicit user and
+architecture review).** A command may emit one versioned JSON document instead
+of plain text; its segments carry a text, an optional style from the closed
+semantic palette and an optional `https:` link. The server validates and bounds
+every segment and degrades per item: an invalid style or link is dropped and
+its text kept, a malformed document or unknown version falls back to the plain
+text path. The render response keeps `lines` — the text projection derived
+from the segments, the single source of truth — and adds the additive optional
+`segments` field (ADR 0014 tolerance); clients that do not know segments keep
+rendering `lines`. The Rust client maps the palette to the theme's `text_*`
+accessors, renders spans, and opens a validated link on click through the typed
+`external_url` action after re-validating it with the server's strict rule. No
+ANSI/OSC crosses the wire and no OSC 8 is emitted in the footer; the existing
+execution and output bounds are unchanged. Mechanics live in the two reference
+sections linked above.
+
 ## Rationale
 
 An arbitrary shell command is a security and privacy boundary, not a UI
@@ -27,7 +43,10 @@ segment. Keeping execution on the app server lets the CLI, Desktop and ACP
 share the same payload and guardrails while ADR 0016 keeps the Rust client
 thin. Additive payload versioning lets scripts evolve without a flag day.
 Sending the command to every client would expand the secret-bearing surface
-without enabling any rendering capability.
+without enabling any rendering capability. Typed segments were preferred over
+raw ANSI/OSC passthrough (rejected): a closed palette and validated links stay
+bounded and testable, older clients keep the text projection, and no
+terminal-injection surface reopens.
 
 ## Agent Guidance
 
@@ -51,6 +70,16 @@ without enabling any rendering capability.
   scenarios in the same change. Do not expose the command through Settings
   Manager, Le Chat Web or another config projection without an explicit
   security review.
+- Validate segments per item on the server and degrade per item (drop the
+  style or link, keep the text); never let one bad segment fail the whole
+  render. Keep `lines` derived from the segments and apply the per-line
+  character budget coherently to both.
+- Mirror the strict link rule on the client before opening (`https` only,
+  parsed URL, non-empty host, no userinfo, no control characters, bounded
+  length): `external_url::is_safe` alone is weaker. Keep Rust deserialization
+  tolerant so an unknown style never blanks the footer, store link hit areas
+  on the client `View` (cleared each frame, gated out of modal overlays) and
+  compute hit rects after ellipsize.
 
 ## Flag To User When
 
@@ -58,3 +87,6 @@ without enabling any rendering capability.
   untrusted project value, relax the timeout/output/environment bounds, or
   add interactive/JS/WASM status APIs; these need explicit user and
   architecture review.
+- A change would allow link schemes beyond `https:`, arbitrary click actions,
+  menus or callbacks, OSC 8 in the footer, or move link opening off the typed
+  `external_url` action.

@@ -241,9 +241,11 @@ statusLine = "python3 /absolute/path/to/statusline_demo.py"
 ```
 
 The app server runs the command in the session workspace and writes one JSON
-object to its stdin. The command must write plain UTF-8 lines to stdout. The
-app server owns execution and sanitization; the Rust client only renders the
-typed response above the existing bottom bar. The command itself is not put in
+object to its stdin. The command writes either plain UTF-8 lines (the legacy
+shape) or one versioned JSON document of typed segments (below) to stdout. The
+app server owns execution, validation and sanitization; the Rust client only
+renders the typed response above the existing bottom bar. The command itself
+is not put in
 the client `ConfigView`: clients receive only the additive
 `statusLineEnabled` boolean, defaulting to `false` on older servers.
 `config/effective/read` and journal exports replace the command with
@@ -282,16 +284,59 @@ including NEL, LS and PS, are normalized to separate lines. The environment is
 limited to `PATH`, `HOME`, `USERPROFILE`, `LANG`, `LC_ALL`,
 `TERM` and `NO_COLOR=1`. stderr is captured within bounds and is never logged
 or sent as telemetry. Render telemetry's event-specific properties contain
-only timing, line count, truncation, payload version and a failure reason.
+only timing, line count, truncation, payload version, output format, parse
+outcome, link and dropped-segment counts, and a failure reason — never the
+command, its output, or any URL.
+
+### Segmented output
+
+Instead of plain text, the command may write one JSON document:
+
+```json
+{
+  "version": 1,
+  "lines": [
+    [
+      {"text": "mistral-vibe", "style": "default"},
+      {"text": " · ", "style": "muted"},
+      {"text": "main", "style": "success", "link": "https://github.com/mistralai/mistral-vibe/tree/main"}
+    ]
+  ]
+}
+```
+
+`version` is the output document version (currently `1`, an exact integer —
+`true` and `1.0` do not count), independent of the payload version above. The
+document is detected by content: stdout that is not a valid versioned
+document — malformed JSON, a missing or unknown `version`, a non-list
+`lines` — falls back to the plain-text path, so no terminal sequence ever
+reaches a client. A document cut by the 8 KiB cap is malformed JSON and falls
+back the same way; scripts must keep their output within 8 KiB.
+
+Each segment carries a `text`, an optional `style` from the closed palette
+(`default`, `muted`, `success`, `warning`, `error`, `info`, `accent`) and an
+optional `link`. Validation degrades per item: an unknown style or an invalid
+link is dropped and its text kept; a malformed segment is skipped. `text` is
+stripped of ANSI control strings, and tabs and line boundaries inside it
+become single spaces. A `link` must be an `https:` URL with a non-empty host,
+no userinfo, no whitespace or control characters, at most 512 characters;
+anything else (`http:`, `file:`, `javascript:`, userinfo, empty host) is
+dropped.
+
+Segmented bounds: at most 3 lines, 32 segments per line, and 256 characters
+per line applied to the text projection and the segments together (an
+overflow clips the last kept segment with `…`; a clipped segment keeps its
+link). The client re-validates every
+link with the same strict rule before opening it.
 
 [`scripts/statusline_demo.py`](../../scripts/statusline_demo.py) is a generic
-example. It reads the payload and prints exactly two bounded lines:
-repository/branch, then model/context/cost. Its output for the payload above
-is:
+example. It reads the payload and prints one versioned JSON document:
+repository/branch (the branch styled `success` and linked to its upstream
+tree), then model/context/cost, with semantic styles. Its output for the
+payload above is:
 
-```text
-mistral-vibe · main
-mistral-large-4[high] · 1234/1000000 · $0.0002
+```json
+{"version": 1, "lines": [[{"text": "mistral-vibe", "style": "default"}, {"text": " · ", "style": "muted"}, {"text": "main", "style": "success", "link": "https://github.com/mistralai/mistral-vibe/tree/main"}], [{"text": "mistral-large-4[high]", "style": "default"}, {"text": " · ", "style": "muted"}, {"text": "1234/1000000", "style": "info"}, {"text": " · ", "style": "muted"}, {"text": "$0.0002", "style": "accent"}]]}
 ```
 
 See [Status line render](app-server-protocol.md#status-line-render) for the

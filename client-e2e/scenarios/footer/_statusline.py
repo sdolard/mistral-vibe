@@ -19,15 +19,22 @@ def enabled_handshake(*answers: dict[str, Any], enabled: bool = True) -> dict[st
 
 
 def render(
-    *lines: str, truncated: bool = False, busy: bool = False, request_id: str = "1"
+    *lines: str,
+    truncated: bool = False,
+    busy: bool = False,
+    request_id: str = "1",
+    segments: list | None = None,
 ) -> dict[str, Any]:
     """Build a render response tagged with the client nonce the scenario expects."""
-    return {
+    response: dict[str, Any] = {
         "requestId": request_id,
         "lines": list(lines),
         "truncated": truncated,
         "busy": busy,
     }
+    if segments is not None:
+        response["segments"] = segments
+    return response
 
 
 def stats(session_id: str = SESSION_ID, context_tokens: int = 42_300) -> dict[str, Any]:

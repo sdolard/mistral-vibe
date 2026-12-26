@@ -762,6 +762,8 @@ mod startup_input;
 mod startup_resume_intent;
 #[path = "units/status_line.rs"]
 mod status_line;
+#[path = "units/status_line_segments.rs"]
+mod status_line_segments;
 #[path = "units/sticky_prompt.rs"]
 mod sticky_prompt;
 #[path = "units/sticky_prompt_hover.rs"]

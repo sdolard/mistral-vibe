@@ -300,6 +300,9 @@ fn composer(app: &App, at: (u16, u16)) -> Option<Hover> {
 fn bottom_bar(app: &App, at: (u16, u16)) -> Option<Hover> {
     use crate::rail::nav::{self, Chrome};
     use crate::ui::bottom_bar::{link_at, tokens_at, usage_at, BarLinkAction};
+    if let Some(link) = crate::ui::status_line::link_at(app, at) {
+        return hover(Look::Link, vec![link.area]);
+    }
     if let Some(link) = link_at(app, at) {
         // Navigation focus already paints the cwd as a button; a second paint would undo it, so it only shows the hand.
         let focused = nav::focused(app) == Some(Chrome::Cwd);

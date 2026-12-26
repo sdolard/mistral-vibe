@@ -1,3 +1,5 @@
+pub mod segments;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -16,6 +18,7 @@ pub const MAX_LINE_CHARS: usize = 256;
 #[derive(Default)]
 pub struct State {
     pub lines: Vec<String>,
+    pub segments: Vec<Vec<segments::Segment>>,
     pub truncated: bool,
     pub session_id: Option<String>,
     pub cwd: Option<String>,
@@ -56,6 +59,7 @@ pub fn reset(app: &mut App) {
         in_flight.abort.abort();
     }
     app.status_line.lines.clear();
+    app.status_line.segments.clear();
     app.status_line.truncated = false;
     app.status_line.session_id = None;
     app.status_line.cwd = None;
@@ -139,11 +143,18 @@ pub fn apply_event(app: &mut App, event: Event) {
         if tagged && !response.busy {
             let response_truncated = response.truncated;
             let (lines, bounded_truncated) = bound_lines(response.lines);
+            let (parsed, segments_truncated) = match response.segments {
+                Some(raw) => segments::bound(segments::parse(&raw), MAX_LINES, MAX_LINE_CHARS),
+                None => (Vec::new(), false),
+            };
             app.status_line.lines = lines;
-            app.status_line.truncated = response_truncated || bounded_truncated;
+            app.status_line.segments = parsed;
+            app.status_line.truncated =
+                response_truncated || bounded_truncated || segments_truncated;
         }
     } else {
         app.status_line.lines.clear();
+        app.status_line.segments.clear();
         app.status_line.truncated = false;
     }
     if app.status_line.queued {

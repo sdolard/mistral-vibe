@@ -24,6 +24,8 @@ pub enum BarLinkAction {
     OpenSessions,
     /// Copy the whole working directory.
     CopyPath(String),
+    /// Open a validated https external status line link.
+    OpenUrl(String),
 }
 
 /// A link painted in the bar this frame, for mouse click routing.

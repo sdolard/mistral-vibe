@@ -5,10 +5,12 @@ The session adapter resolves the session context (workspace, resolved
 this module stays testable with fakes. The command runs through
 :func:`vibe.app_server._hook_process.run_hook_command`, the subprocess runner
 hooks use: JSON payload on stdin, timeout, process-group kill, captured
-stderr. Output is sanitized (ANSI control strings, C0/C1 controls and Unicode
-line boundaries) and bounded before it reaches a client. Telemetry never
-carries the command, its stdout or its stderr; the session adapter's emitter
-adds the standardized metadata block.
+stderr. Output is turned into bounded render data by
+:mod:`vibe.app_server._statusline_output` — plain text sanitized (ANSI
+control strings, C0/C1 controls and Unicode line boundaries) or a validated
+versioned JSON document of typed segments — before it reaches a client.
+Telemetry never carries the command, its stdout or its stderr; the session
+adapter's emitter adds the standardized metadata block.
 """
 
 from __future__ import annotations
@@ -20,13 +22,13 @@ from functools import partial
 import json
 import os
 from pathlib import Path
-import re
 import time
 from typing import TYPE_CHECKING, Any
 
 from vibe.app_server._dispatch import RequestFailure, method_not_found, validate_params
 from vibe.app_server._hook_process import HookCommandError, run_hook_command
 from vibe.app_server._model import ProtocolModel
+from vibe.app_server._statusline_output import parse_output
 from vibe.app_server.models import AgentStatsSnapshot
 from vibe.app_server.protocol import (
     ProtocolErrorCode,
@@ -47,9 +49,6 @@ STATUSLINE_METHODS = frozenset({"statusLine/render"})
 
 PAYLOAD_VERSION = 1
 RENDER_TIMEOUT_S = 3.0
-MAX_OUTPUT_BYTES = 8 * 1024
-MAX_LINES = 3
-MAX_LINE_CHARS = 256
 # One render in flight plus one queued per session; further requests get a
 # busy answer so a slow command cannot grow an unbounded queue.
 MAX_ACTIVE_PER_SESSION = 2
@@ -58,29 +57,6 @@ REPO_PROBE_TIMEOUT_S = 0.5
 
 _ENV_ALLOWLIST = frozenset({"PATH", "HOME", "USERPROFILE", "LANG", "LC_ALL", "TERM"})
 _EXTRA_ENV = {"NO_COLOR": "1"}
-
-# 7-/8-bit CSI and control strings, two-char ESC sequences and the remaining
-# C0/C1 controls except tab and newline. OSC allows BEL; the other control
-# strings end at ST or at the end of the output.
-_CONTROL_RE = re.compile(
-    r"(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]"  # CSI
-    r"|(?:\x1b\]|\x9d)[^\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c|$)"  # OSC
-    r"|(?:\x1b[PX^_]|[\x90\x98\x9e\x9f])[^\x1b\x9c]*"  # DCS/SOS/PM/APC
-    r"(?:\x1b\\|\x9c|$)"  # ST or end of output
-    r"|\x1b[@-_]"  # two-char ESC
-    r"|[\x00-\x08\x0b-\x1f\x7f-\x9f]"  # C0/C1 controls except \t and \n
-)
-_LINE_BREAK_TRANSLATION = str.maketrans({
-    "\r": "\n",
-    "\x0b": "\n",
-    "\x0c": "\n",
-    "\x1c": "\n",
-    "\x1d": "\n",
-    "\x1e": "\n",
-    "\x85": "\n",
-    "\u2028": "\n",
-    "\u2029": "\n",
-})
 
 
 def _allowlist_env() -> Mapping[str, str]:
@@ -219,30 +195,6 @@ def build_payload(ctx: StatusLineSession) -> dict[str, Any]:
     return payload.model_dump(mode="json", exclude_none=True)
 
 
-def sanitize_and_bound(stdout: str) -> tuple[list[str], bool]:
-    """Strip control sequences and bound the output to footer lines.
-
-    Returns the lines and whether anything was truncated.
-    """
-    encoded = stdout.encode("utf-8", errors="replace")
-    truncated = len(encoded) > MAX_OUTPUT_BYTES
-    if truncated:
-        stdout = encoded[:MAX_OUTPUT_BYTES].decode("utf-8", errors="ignore")
-    normalized = stdout.replace("\r\n", "\n").translate(_LINE_BREAK_TRANSLATION)
-    text = _CONTROL_RE.sub("", normalized)
-    raw_lines = text.split("\n")
-    while raw_lines and not raw_lines[-1].strip():
-        raw_lines.pop()
-    truncated = truncated or len(raw_lines) > MAX_LINES
-    lines: list[str] = []
-    for line in raw_lines[:MAX_LINES]:
-        if len(line) > MAX_LINE_CHARS:
-            line = line[: MAX_LINE_CHARS - 1] + "…"
-            truncated = True
-        lines.append(line)
-    return lines, truncated
-
-
 class StatusLine:
     """Runs a session's statusLine command, one render at a time per session."""
 
@@ -306,18 +258,25 @@ class StatusLine:
         except asyncio.CancelledError:
             self._emit_failed("cancelled", started)
             raise
-        lines, truncated = sanitize_and_bound(stdout)
+        render = parse_output(stdout)
         self._emit(
             "vibe.statusline.render_succeeded",
             {
                 "duration_ms": int((self._monotonic() - started) * 1000),
-                "line_count": len(lines),
-                "truncated": truncated,
+                "line_count": len(render.lines),
+                "truncated": render.truncated,
                 "payload_version": PAYLOAD_VERSION,
+                "output_format": render.output_format,
+                "parse_outcome": render.parse_outcome,
+                "link_count": render.link_count,
+                "dropped_segment_count": render.dropped_segment_count,
             },
         )
         return StatusLineRenderResponse(
-            request_id=params.request_id, lines=lines, truncated=truncated
+            request_id=params.request_id,
+            lines=render.lines,
+            segments=render.segments,
+            truncated=render.truncated,
         )
 
     def _emit_failed(self, reason: str, started: float) -> None:
