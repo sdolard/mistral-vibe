@@ -685,6 +685,14 @@ footer/statusline_disabled 1a8a9996edd2
 
 footer/statusline_narrow 4ce61f445ca7
 
+footer/statusline_segment_click 770bee7a7ed3
+
+footer/statusline_segment_invalid af688f07caa9
+
+footer/statusline_segments f45f0c36053b
+
+footer/statusline_segments_narrow ba26ebad77ef
+
 footer/statusline_short 5a1ab4150189
 
 footer/statusline_switch bb6d29b8f5a1

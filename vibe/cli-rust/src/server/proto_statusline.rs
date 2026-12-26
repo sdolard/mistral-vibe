@@ -12,6 +12,9 @@ pub struct StatusLineRenderParams {
 pub struct StatusLineRenderResponse {
     pub request_id: String,
     pub lines: Vec<String>,
+    /// Raw JSON on purpose: any shape must never fail the whole response
+    /// (ADR 0014); `status_line::segments` parses it tolerantly.
+    pub segments: Option<serde_json::Value>,
     pub truncated: bool,
     pub busy: bool,
 }

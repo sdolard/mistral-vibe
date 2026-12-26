@@ -403,6 +403,10 @@ pub struct View {
     pub bottom_app: Option<(crate::ui::bottom_app::Kind, Rect)>,
     /// The links painted in the bottom bar last frame (the sessions button, the cwd), for click routing.
     pub bottom_bar_links: Vec<ui::bottom_bar::BarLink>,
+    /// The external status line links painted last frame, for click routing.
+    pub status_line_links: Vec<ui::bottom_bar::BarLink>,
+    /// The rows the external status lines painted last frame; footer mouse routes there first.
+    pub status_line_area: Rect,
     /// Inclusive `(y, x0, x1)` cells inside the region that belong to no widget,
     /// so a drag never selects them: padding around and between widgets.
     pub selection_chrome: Vec<(u16, u16, u16)>,
@@ -510,6 +514,8 @@ impl Default for View {
             bottom_app_selection_folds: crate::selection::Folds::default(),
             bottom_app: None,
             bottom_bar_links: Vec::new(),
+            status_line_links: Vec::new(),
+            status_line_area: Rect::default(),
             selection_chrome: Vec::new(),
             selection_hangs: Vec::new(),
             selection_scrollbar: ui::scrollbar::State::default(),

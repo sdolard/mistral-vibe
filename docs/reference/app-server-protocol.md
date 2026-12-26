@@ -2244,10 +2244,33 @@ bounded, sanitized lines are returned to the client.
 {
   "requestId": "1",
   "lines": ["mistral-vibe · main", "mistral-large-4[high] · 1234/1000000 · $0.0002"],
+  "segments": [
+    [
+      {"text": "mistral-vibe", "style": "default"},
+      {"text": " · ", "style": "muted"},
+      {"text": "main", "style": "success", "link": "https://github.com/mistralai/mistral-vibe/tree/main"}
+    ],
+    [
+      {"text": "mistral-large-4[high]", "style": "default"},
+      {"text": " · ", "style": "muted"},
+      {"text": "1234/1000000", "style": "info"},
+      {"text": " · ", "style": "muted"},
+      {"text": "$0.0002", "style": "accent"}
+    ]
+  ],
   "truncated": false,
   "busy": false
 }
 ```
+
+`segments` is additive and optional (ADR 0014): the server omits it when the
+command emitted plain text, and clients that do not know it keep rendering
+`lines`. `lines` is always the server-computed text projection derived from
+the segments — the single source of truth — so the two never drift. Each
+segment carries a `text`, an optional `style` from the closed palette and an
+optional validated `https:` `link`; the segment document, its validation and
+its bounds are specified in
+[Status line command](configuration.md#status-line-command).
 
 `requestId` is an opaque client nonce echoed by the server. Clients discard a
 response when its session or nonce is stale, and keep the previous lines on a
@@ -2269,8 +2292,16 @@ changing session ID.
 
 The renderer paints at most 3 lines above `bottom_bar`, ellipsizes them to the
 terminal width and hides them below 15 terminal rows or when the transcript
-would fall below its minimum. The lines have no interactive hit targets; the
-existing footer links, gauges, selection and transcript space keep their
+would fall below its minimum. Segmented lines render as styled spans mapped to
+the theme's semantic colors; a link segment is underlined and gets a bounded
+hit target computed after ellipsizing, so painted cells and click areas stay
+aligned. A click on a link opens it through the client's typed `external_url`
+action after re-validating it with the server's strict rule (`https:` only,
+parsed URL, non-empty host, no userinfo, no controls, at most 512 characters);
+a click anywhere else keeps the existing behavior. The `Config` and
+`ReleaseNotes` overlays block these clicks, link hit areas are rebuilt every
+frame, and status line links are not part of the `Ctrl+X` keyboard navigation.
+The existing footer links, gauges, selection and transcript space keep their
 behavior. The payload and execution bounds are specified in
 [Status line command](configuration.md#status-line-command).
 

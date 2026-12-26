@@ -13,14 +13,16 @@ import pytest
 from vibe.app_server._dispatch import RequestFailure
 from vibe.app_server._hook_process import HookCommandError
 from vibe.app_server._statusline import (
-    MAX_LINE_CHARS,
-    MAX_LINES,
     PAYLOAD_VERSION,
     RepoIdentityCache,
     SessionContext,
     StatusLine,
     StatusLineSession,
     build_payload,
+)
+from vibe.app_server._statusline_output import (
+    MAX_LINE_CHARS,
+    MAX_LINES,
     sanitize_and_bound,
 )
 from vibe.app_server.models import AgentStatsSnapshot
@@ -487,3 +489,101 @@ async def test_render_kills_a_real_command_that_exceeds_its_timeout(
     assert response.lines == []
     assert recorder.events[0][0] == "vibe.statusline.render_failed"
     assert recorder.events[0][1]["failure_reason"] == "timeout"
+
+
+@pytest.mark.asyncio
+async def test_render_segment_document_returns_segments_and_emits_counters() -> None:
+    recorder = _Recorder()
+    document = json.dumps({
+        "version": 1,
+        "lines": [
+            [
+                {"text": "repo", "style": "default"},
+                {
+                    "text": "main",
+                    "style": "success",
+                    "link": "https://example.com/main",
+                },
+            ],
+            [{"text": "ctx", "style": "muted"}, {"text": "bad", "style": "nope"}],
+        ],
+    })
+
+    async def fake_run(command: str, **kwargs: Any) -> str:
+        return document
+
+    line = StatusLine(
+        session_context=_context(lambda session_id: _session()),
+        emit=recorder,
+        run_command=fake_run,
+    )
+    response = await _render(line, _params())
+
+    assert response.lines == ["repomain", "ctxbad"]
+    assert response.segments is not None
+    assert response.segments[0][1].link == "https://example.com/main"
+    assert response.segments[1][1].style is None
+    properties = recorder.events[0][1]
+    assert properties["output_format"] == "segments"
+    assert properties["parse_outcome"] == "segments"
+    assert properties["link_count"] == 1
+    assert properties["dropped_segment_count"] == 1
+    wire = response.model_dump(mode="json", by_alias=True)
+    assert wire["segments"][0][0] == {"text": "repo", "style": "default"}
+    assert wire["segments"][0][1] == {
+        "text": "main",
+        "style": "success",
+        "link": "https://example.com/main",
+    }
+    assert wire["segments"][1][1] == {"text": "bad"}
+
+
+@pytest.mark.asyncio
+async def test_render_text_output_keeps_the_legacy_wire_shape() -> None:
+    recorder = _Recorder()
+
+    async def fake_run(command: str, **kwargs: Any) -> str:
+        return "l1\n"
+
+    line = StatusLine(
+        session_context=_context(lambda session_id: _session()),
+        emit=recorder,
+        run_command=fake_run,
+    )
+    response = await _render(line, _params())
+
+    wire = response.model_dump(mode="json", by_alias=True)
+    assert wire == {
+        "requestId": "r1",
+        "lines": ["l1"],
+        "truncated": False,
+        "busy": False,
+    }
+    properties = recorder.events[0][1]
+    assert properties["output_format"] == "text"
+    assert properties["parse_outcome"] == "text"
+    assert properties["link_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_render_payload_version_stays_v1_when_document_version_is_unknown() -> (
+    None
+):
+    recorder = _Recorder()
+    captured: dict[str, Any] = {}
+
+    async def fake_run(command: str, **kwargs: Any) -> str:
+        captured["stdin"] = kwargs["stdin"]
+        return json.dumps({"version": 2, "lines": [[{"text": "x"}]]})
+
+    line = StatusLine(
+        session_context=_context(lambda session_id: _session()),
+        emit=recorder,
+        run_command=fake_run,
+    )
+    response = await _render(line, _params())
+
+    assert json.loads(captured["stdin"])["version"] == 1
+    assert response.segments is None
+    assert recorder.events[0][1]["parse_outcome"] == "unknown_version"
+    assert recorder.events[0][1]["output_format"] == "text"

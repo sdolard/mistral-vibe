@@ -263,3 +263,45 @@ fn the_default_config_never_schedules_a_render() {
     assert!(app.status_line.refresh_at.is_none());
     assert!(app.status_line.lines.is_empty());
 }
+
+#[tokio::test]
+async fn a_segmented_answer_stores_segments_alongside_their_projection() {
+    use vibe_rs::status_line::segments::Style;
+
+    let mut app = app();
+    flight(&mut app, 1);
+    let mut segmented = response("1", vec!["repomain".into()]);
+    segmented.segments = Some(serde_json::json!([[
+        {"text": "repo", "style": "default"},
+        {"text": "main", "style": "success", "link": "https://example.com/main"},
+        {"text": "bad", "style": "nope", "link": "http://x.example/"}
+    ]]));
+
+    status_line::apply_event(&mut app, event(1, Some(segmented)));
+
+    assert_eq!(app.status_line.lines, ["repomain"]);
+    assert_eq!(app.status_line.segments.len(), 1);
+    let line = &app.status_line.segments[0];
+    assert_eq!(line.len(), 3);
+    assert_eq!(line[1].style, Style::Success);
+    assert_eq!(line[1].link.as_deref(), Some("https://example.com/main"));
+    assert_eq!(line[2].style, Style::Default);
+    assert_eq!(line[2].link, None);
+
+    status_line::reset(&mut app);
+    assert!(app.status_line.lines.is_empty());
+    assert!(app.status_line.segments.is_empty());
+}
+
+#[tokio::test]
+async fn a_malformed_segments_field_never_blanks_the_lines() {
+    let mut app = app();
+    flight(&mut app, 1);
+    let mut malformed = response("1", vec!["kept".into()]);
+    malformed.segments = Some(serde_json::json!("oops"));
+
+    status_line::apply_event(&mut app, event(1, Some(malformed)));
+
+    assert_eq!(app.status_line.lines, ["kept"]);
+    assert!(app.status_line.segments.is_empty());
+}

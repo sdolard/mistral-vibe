@@ -128,6 +128,8 @@ pub fn draw(app: &mut App, f: &mut Frame) {
     crate::usage_limit::set_vibe_plan(crate::usage_gauge::vibe_key(app));
     app.chat_input.sync_mentions();
     app.view.loading_selection_folds.rows.clear();
+    app.view.status_line_links.clear();
+    app.view.status_line_area = Rect::default();
     code_preview::reset(app);
     let area = f.area();
     app.view.screen_selection_region = selection::frame_region(area);

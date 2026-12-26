@@ -4025,9 +4025,34 @@ class StatusLineRenderParams(ProtocolModel):
     request_id: str = Field(min_length=1)
 
 
+StatusLineStyle = Literal[
+    "default", "muted", "success", "warning", "error", "info", "accent"
+]
+
+
+class StatusLineSegment(ProtocolModel):
+    """One styled, optionally linked piece of a status line.
+
+    ``style`` belongs to the closed semantic palette and ``link`` is an
+    ``https:`` URL; the app server validates both and degrades per item when
+    a script emits an invalid value.
+    """
+
+    text: str
+    style: StatusLineStyle | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    link: str | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
 class StatusLineRenderResponse(ProtocolModel):
     request_id: str
     lines: list[str] = Field(default_factory=list)
+    # Additive (ADR 0014): ``lines`` stays the server-computed text projection
+    # derived from the segments; clients that do not know segments render it.
+    segments: list[list[StatusLineSegment]] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     truncated: bool = False
     # A render was already running or queued for this session: the client
     # keeps its previous lines.

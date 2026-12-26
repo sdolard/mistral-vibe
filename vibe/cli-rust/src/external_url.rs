@@ -153,3 +153,45 @@ fn expand_browser_arg(arg: &str, url: &str, has_url: &mut bool) -> String {
 fn open_system(_url: &str) -> std::io::Result<()> {
     Ok(())
 }
+
+/// The strict rule for status line links, mirroring the app server: https
+/// only, a parsed URL with a host, no userinfo, no controls or whitespace.
+pub fn is_status_line_link_safe(url: &str) -> bool {
+    const MAX_LINK_CHARS: usize = 512;
+    if url.chars().count() > MAX_LINK_CHARS
+        || url.chars().any(char::is_control)
+        || url.chars().any(char::is_whitespace)
+    {
+        return false;
+    }
+    // The raw authority must hold a host and no userinfo: the url crate
+    // normalizes `https:///path` to `https://path/` and treats `\\` as `/`,
+    // both of which the server rule rejects.
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return false;
+    };
+    if !scheme.eq_ignore_ascii_case("https") || url.contains('\\') {
+        return false;
+    }
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if authority.is_empty() || authority.contains('@') {
+        return false;
+    }
+    let Ok(parsed) = url::Url::parse(url) else {
+        return false;
+    };
+    parsed.scheme() == "https"
+        && parsed.host().is_some()
+        && parsed.username().is_empty()
+        && parsed.password().is_none()
+        && parsed.port() != Some(0)
+}
+
+/// Open a status line link after re-validating it with the strict rule.
+pub fn open_status_line_link(url: &str) {
+    if !is_status_line_link_safe(url) {
+        tracing::warn!(url, "refusing to open status line link");
+        return;
+    }
+    open_checked(url);
+}

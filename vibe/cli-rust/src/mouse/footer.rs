@@ -12,6 +12,17 @@ use crate::ui::bottom_bar::{link_at, BarLinkAction};
 
 pub(super) fn event(app: &mut App, client: &Arc<Client>, event: MouseEvent) {
     let at = (event.column, event.row);
+    // The external status lines route their own clicks and start no bottom-bar selection.
+    if crate::ui::status_line::owns(app, at) {
+        if event.kind == MouseEventKind::Up(MouseButton::Left) && super::clicked(app, at) {
+            if let Some(link) = crate::ui::status_line::link_at(app, at) {
+                if let BarLinkAction::OpenUrl(url) = &link.action {
+                    crate::external_url::open_status_line_link(url);
+                }
+            }
+        }
+        return;
+    }
     match event.kind {
         MouseEventKind::Down(MouseButton::Left) => {
             // Honor a copy armed by the previous release before this press drops
@@ -57,6 +68,8 @@ fn click(app: &mut App, client: &Arc<Client>, press: (u16, u16), at: (u16, u16))
                 crate::telemetry::slash_command_clicked(app, "/sessions", "footer");
             }
         }
+        // Status line links act earlier, in event()'s own branch: never here.
+        Some(BarLinkAction::OpenUrl(_)) => {}
         None => {}
     }
     // A gauge toggles its app, a side-channel read that also works while a turn generates.

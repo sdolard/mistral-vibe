@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- External `statusLine` commands can emit a versioned JSON document of typed segments — semantic styles (`default`, `muted`, `success`, `warning`, `error`, `info`, `accent`) and validated `https:` links — rendered as colored spans in the CLI footer, with links opening on click after strict re-validation. Plain-text output keeps working unchanged, and clients without segment support keep the text projection
+
 ## [3.2.9+sdolard.1] - 2026-12-25
 
 ### Changed
