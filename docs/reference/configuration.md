@@ -259,18 +259,23 @@ missing optional fields.
 ```json
 {
   "version": 1,
+  "session": {"id": "00000000-0000-4000-8000-000000000001"},
   "repo": {"name": "mistral-vibe", "branch": "main"},
   "model": {"id": "mistral-large-4", "thinking": "high"},
-  "context": {"tokens": 1234, "window": 1000000},
+  "context": {"tokens": 1234, "window": 1000000, "compactionThreshold": 800000},
   "usage": {"tokensIn": 100, "tokensOut": 50, "costUsd": 0.0002}
 }
 ```
 
+- `session.id` is the root session identifier; older servers omit the
+  additive `session` object.
 - `repo.name` and `repo.branch` are the trusted Git identity, when available.
 - `model.id` is the configured model name; `model.thinking` is optional.
 - `context.tokens` is the current root-session reading. `context.window` is
   the active model's maximum context length, not the compaction threshold,
-  and is omitted when unknown.
+  and is omitted when unknown. `context.compactionThreshold` is the effective
+  threshold already projected in the app server's runtime snapshot; it may
+  differ from `window` and is omitted when unknown.
 - `usage.tokensIn` and `usage.tokensOut` are root-session totals.
   `usage.costUsd` is omitted when no price is configured.
 - The payload deliberately contains no workspace path, dirty-bit probe,
@@ -286,7 +291,7 @@ limited to `PATH`, `HOME`, `USERPROFILE`, `LANG`, `LC_ALL`,
 or sent as telemetry. Render telemetry's event-specific properties contain
 only timing, line count, truncation, payload version, output format, parse
 outcome, link and dropped-segment counts, and a failure reason — never the
-command, its output, or any URL.
+command, its output, any URL, or payload values such as the session ID.
 
 ### Segmented output
 

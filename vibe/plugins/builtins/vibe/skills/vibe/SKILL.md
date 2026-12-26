@@ -203,7 +203,7 @@ active_model = "mistral-large-4-0"  # Model alias to pin; omit or set "" to foll
 
 # UI preferences
 theme = "auto"  # Follow terminal background, then OS light/dark preference
-statusLine = ""  # Optional camelCase shell command for extra CLI footer lines; receives versioned JSON on stdin and emits plain text or one versioned JSON document of typed segments (semantic styles + validated https links, clickable in the CLI footer), empty disables, project values require trust; value redacted in config reads and journal exports and hidden from settings UI; the CLI clears and refreshes it after a real cwd relocation; other surfaces render it only if they implement statusLine/render
+statusLine = ""  # Optional camelCase shell command for extra CLI footer lines; receives versioned JSON on stdin (v1 additively includes session.id and context.compactionThreshold) and emits plain text or one versioned JSON document of typed segments (semantic styles + validated https links, clickable in the CLI footer), empty disables, project values require trust; value redacted in config reads and journal exports and hidden from settings UI; the CLI clears and refreshes it after a real cwd relocation; other surfaces render it only if they implement statusLine/render
 disable_welcome_banner_animation = false
 disable_selection_animation = false  # Skip the light that sweeps across a copied selection (not shown on ANSI themes when the terminal does not report its palette)
 cursor_blink = true  # Blink the input cursor; false keeps it steady

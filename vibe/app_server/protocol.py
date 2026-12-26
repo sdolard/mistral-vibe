@@ -3993,9 +3993,16 @@ class StatusLineModelPayload(ProtocolModel):
     thinking: str | None = None
 
 
+class StatusLineSessionPayload(ProtocolModel):
+    """Session identity a statusLine command receives."""
+
+    id: str
+
+
 class StatusLineContextPayload(ProtocolModel):
     tokens: int = 0
     window: int | None = None
+    compaction_threshold: int | None = None
 
 
 class StatusLineUsagePayload(ProtocolModel):
@@ -4013,6 +4020,7 @@ class StatusLinePayload(ProtocolModel):
     """
 
     version: int = 1
+    session: StatusLineSessionPayload | None = None
     repo: StatusLineRepoPayload = Field(default_factory=StatusLineRepoPayload)
     model: StatusLineModelPayload
     context: StatusLineContextPayload = Field(default_factory=StatusLineContextPayload)

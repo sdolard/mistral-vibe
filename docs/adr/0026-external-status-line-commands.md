@@ -36,6 +36,17 @@ ANSI/OSC crosses the wire and no OSC 8 is emitted in the footer; the existing
 execution and output bounds are unchanged. Mechanics live in the two reference
 sections linked above.
 
+**Payload enrichment (extended 2026-12-26, fork ticket #8).** The version 1
+input payload additively exposes `session.id` from the existing session
+identity and `context.compactionThreshold` from the existing runtime snapshot.
+`context.window` remains the active model's raw maximum context length. Both
+new values are optional and omitted when unavailable; no Runtime/Core, harness
+or existing API transport is changed. Fields that would require a new
+measurement, API signal or security review — durations, cached-token counters
+without a presence signal, rate limits, TPS/TTFT, output style and `TMPDIR` —
+remain deferred rather than publishing misleading zeroes or inferred values.
+Telemetry keeps the existing render events and never carries payload values.
+
 ## Rationale
 
 An arbitrary shell command is a security and privacy boundary, not a UI

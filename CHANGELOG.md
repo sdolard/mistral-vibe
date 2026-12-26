@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The versioned `statusLine` input payload additively exposes `session.id` and `context.compactionThreshold`; `context.window` remains the model's maximum context length, and older consumers can ignore the new optional fields (#8)
+
 ## [3.2.9+sdolard.2] - 2026-12-26
 
 ### Added
